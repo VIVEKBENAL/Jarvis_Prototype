@@ -594,6 +594,103 @@ class SentenceTransformerScorer:
         return scores
 
 
+class CrossEncoderScorer:
+    """Pair verifier backed by a SentenceTransformers CrossEncoder with sigmoid probability."""
+
+    def __init__(
+        self,
+        model_name_or_path: str = "cross-encoder/ms-marco-MiniLM-L-6-v2",
+        batch_size: int = 256,
+        device: str | None = None,
+    ) -> None:
+        import torch
+        from sentence_transformers import CrossEncoder
+
+        self.model_name_or_path = model_name_or_path
+        self.batch_size = batch_size
+        self.model = CrossEncoder(
+            model_name_or_path,
+            num_labels=1,
+            device=device,
+            activation_fn=torch.nn.Sigmoid(),
+        )
+
+    def score_pairs(self, pairs: Sequence[tuple[str, str]]) -> list[float]:
+        if not pairs:
+            return []
+        preds = self.model.predict(
+            list(pairs),
+            batch_size=self.batch_size,
+            show_progress_bar=False,
+            convert_to_numpy=True,
+        )
+        return [float(x) for x in preds]
+
+
+def evaluate_two_stage_pipeline(
+    pairs: Sequence[LabeledPair],
+    stage1_scores: Sequence[float],
+    stage2_scores: Sequence[float],
+    stage1_threshold: float,
+    stage2_threshold: float,
+) -> BinaryMetrics:
+    """Evaluate end-to-end two-stage gating: positive iff s1 >= th1 and s2 >= th2."""
+    if not (len(pairs) == len(stage1_scores) == len(stage2_scores)):
+        raise ValueError("pairs, stage1_scores, and stage2_scores must have equal length")
+
+    effective_scores = [
+        float(s2) if s1 >= stage1_threshold else -1.0
+        for s1, s2 in zip(stage1_scores, stage2_scores)
+    ]
+    metrics = compute_binary_metrics(pairs, effective_scores, stage2_threshold)
+    return metrics
+
+
+def select_two_stage_thresholds(
+    pairs: Sequence[LabeledPair],
+    stage1_scores: Sequence[float],
+    stage2_scores: Sequence[float],
+    *,
+    min_precision: float = 0.90,
+    stage1_grid: Sequence[float] | None = None,
+    stage2_grid: Sequence[float] | None = None,
+) -> tuple[float, float, BinaryMetrics]:
+    """Select (tau_stage1, tau_stage2) on validation pairs maximizing recall at min_precision."""
+    if not pairs:
+        raise ValueError("Cannot select thresholds on empty pair sequence")
+
+    g1 = list(stage1_grid) if stage1_grid is not None else [
+        round(0.30 + 0.05 * i, 2) for i in range(12)
+    ]
+    g2 = list(stage2_grid) if stage2_grid is not None else [
+        round(0.10 + 0.02 * i, 2) for i in range(45)
+    ]
+
+    best_tuple: tuple[float, float, BinaryMetrics] | None = None
+    best_key: tuple[int, float, float, float] | None = None
+
+    for th1 in g1:
+        effective = [
+            float(s2) if s1 >= th1 else -1.0
+            for s1, s2 in zip(stage1_scores, stage2_scores)
+        ]
+        for th2 in g2:
+            m = compute_binary_metrics(pairs, effective, th2)
+            met = 1 if (m.precision >= min_precision and m.tp > 0) else 0
+            rank_key = (
+                met,
+                m.recall if met else m.f05,
+                m.f1,
+                m.precision,
+            )
+            if best_key is None or rank_key > best_key:
+                best_key = rank_key
+                best_tuple = (float(th1), float(th2), m)
+
+    assert best_tuple is not None
+    return best_tuple
+
+
 class EntityMerger:
     """Proposes and optionally applies high-precision concept node merges."""
 
@@ -601,21 +698,32 @@ class EntityMerger:
         self,
         scorer: PairScorer | Callable[[str, str], float],
         threshold: float = 0.85,
+        verifier: PairScorer | Callable[[str, str], float] | None = None,
+        verifier_threshold: float | None = None,
     ) -> None:
         if not isinstance(scorer, PairScorer):
             scorer = CallablePairScorer(scorer)
+        if verifier is not None and not isinstance(verifier, PairScorer):
+            verifier = CallablePairScorer(verifier)
         self.scorer: PairScorer = scorer
         self.threshold = float(threshold)
+        self.verifier: PairScorer | None = verifier
+        self.verifier_threshold = (
+            float(verifier_threshold)
+            if verifier_threshold is not None
+            else (0.85 if verifier is not None else None)
+        )
 
     def propose_merges(
         self,
         graph: KnowledgeGraph,
         *,
         threshold: float | None = None,
+        verifier_threshold: float | None = None,
         candidate_pairs: Iterable[tuple[str, str]] | None = None,
         drop_self_loops: bool = True,
     ) -> list[MergeProposal]:
-        """Dry-run: score candidate pairs and list proposed merges without mutating the graph."""
+        """Dry-run: score candidate pairs (and optional stage-2 verifier) without mutating graph."""
         cutoff = self.threshold if threshold is None else float(threshold)
         node_ids = sorted(graph.nodes.keys())
         if len(node_ids) < 2:
@@ -645,12 +753,34 @@ class EntityMerger:
         label_pairs = [
             (graph.nodes[a].label, graph.nodes[b].label) for a, b in raw_pairs
         ]
-        scores = self.scorer.score_pairs(label_pairs)
+        stage1_scores = self.scorer.score_pairs(label_pairs)
+
+        candidates: list[tuple[tuple[str, str], tuple[str, str], float]] = []
+        for pair_ids, labels, s1 in zip(raw_pairs, label_pairs, stage1_scores):
+            if s1 >= cutoff:
+                candidates.append((pair_ids, labels, float(s1)))
+
+        if not candidates:
+            return []
+
+        if self.verifier is not None:
+            v_cutoff = (
+                self.verifier_threshold
+                if verifier_threshold is None
+                else float(verifier_threshold)
+            )
+            assert v_cutoff is not None
+            stage2_scores = self.verifier.score_pairs([c[1] for c in candidates])
+            verified = [
+                (pair_ids, s2, s1)
+                for (pair_ids, _labels, s1), s2 in zip(candidates, stage2_scores)
+                if s2 >= v_cutoff
+            ]
+        else:
+            verified = [(pair_ids, s1, None) for pair_ids, _labels, s1 in candidates]
 
         proposals: list[MergeProposal] = []
-        for (id_a, id_b), score in zip(raw_pairs, scores):
-            if score < cutoff:
-                continue
+        for (id_a, id_b), final_score, s1_score in verified:
             # Keep the higher-degree (or lexicographically first) node as surviving target
             deg_a = len(graph.neighbors(id_a))
             deg_b = len(graph.neighbors(id_b))
@@ -668,7 +798,8 @@ class EntityMerger:
                     target_id=target_id,
                     source_label=graph.nodes[source_id].label,
                     target_label=graph.nodes[target_id].label,
-                    score=float(score),
+                    score=float(final_score),
+                    stage1_score=s1_score,
                     would_drop_self_loops=self_loops,
                     conflict_previews=conflict_notes,
                 )

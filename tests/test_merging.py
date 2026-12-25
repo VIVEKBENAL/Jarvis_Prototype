@@ -18,8 +18,10 @@ from jarvis.merging import (
     canonical_pair_key,
     compute_binary_metrics,
     evaluate_labelled_pairs_csv,
+    evaluate_two_stage_pipeline,
     export_unlabelled_graph_pairs,
     select_precision_threshold,
+    select_two_stage_thresholds,
 )
 from jarvis.models import Triple
 
@@ -331,3 +333,60 @@ def test_export_unlabelled_pairs_and_evaluate_hand_labelled_csv(tmp_path: Path) 
     assert metrics.precision == pytest.approx(1.0)
     assert metrics.recall == pytest.approx(1.0)
     assert metrics.f1 == pytest.approx(1.0)
+
+
+def test_two_stage_entity_merger_filters_and_evaluates_end_to_end() -> None:
+    kg = KnowledgeGraph()
+    kg.add_node("NYC")
+    kg.add_node("New York City")
+    kg.add_node("Boston")
+    kg.add_node("Newark")
+
+    # Stage 1 bi-encoder proposes both (NYC, New York City) and false candidate (NYC, Newark)
+    def stage1_sim(a: str, b: str) -> float:
+        pair = {a.lower(), b.lower()}
+        if pair == {"nyc", "new york city"}:
+            return 0.72
+        if pair == {"nyc", "newark"}:
+            return 0.68
+        return 0.20
+
+    # Stage 2 cross-encoder accepts (NYC, New York City) and rejects (NYC, Newark)
+    def stage2_verify(a: str, b: str) -> float:
+        pair = {a.lower(), b.lower()}
+        if pair == {"nyc", "new york city"}:
+            return 0.94
+        return 0.08
+
+    merger = EntityMerger(
+        scorer=stage1_sim,
+        threshold=0.60,
+        verifier=stage2_verify,
+        verifier_threshold=0.85,
+    )
+    proposals = merger.propose_merges(kg)
+    assert len(proposals) == 1
+    assert {proposals[0].source_id, proposals[0].target_id} == {"nyc", "new york city"}
+    assert proposals[0].score == pytest.approx(0.94)
+    assert proposals[0].stage1_score == pytest.approx(0.72)
+
+    pairs = [
+        LabeledPair("a", "b", 1, "synonym"),
+        LabeledPair("c", "d", 1, "synonym"),
+        LabeledPair("e", "f", 0, "antonym"),
+        LabeledPair("g", "h", 0, "sibling"),
+    ]
+    s1 = [0.75, 0.40, 0.70, 0.30]
+    s2 = [0.91, 0.95, 0.20, 0.10]  # (c, d) fails stage1 even though stage2=0.95!
+    m = evaluate_two_stage_pipeline(pairs, s1, s2, stage1_threshold=0.60, stage2_threshold=0.80)
+    assert m.tp == 1 and m.fn == 1 and m.fp == 0 and m.tn == 2
+    assert m.precision == pytest.approx(1.0)
+    assert m.recall == pytest.approx(0.5)
+
+    t1, t2, tuned = select_two_stage_thresholds(
+        pairs, s1, s2, min_precision=0.90, stage1_grid=[0.35, 0.60], stage2_grid=[0.80, 0.90]
+    )
+    assert t1 == pytest.approx(0.35)
+    assert t2 == pytest.approx(0.80)
+    assert tuned.precision == pytest.approx(1.0)
+    assert tuned.recall == pytest.approx(1.0)
