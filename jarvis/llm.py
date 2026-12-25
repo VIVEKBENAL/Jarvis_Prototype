@@ -201,7 +201,10 @@ class OpenAICompatibleClient:
             }
         ).encode("utf-8")
 
-        headers = {"Content-Type": "application/json"}
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "jarvis-llm/0.1",
+        }
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 

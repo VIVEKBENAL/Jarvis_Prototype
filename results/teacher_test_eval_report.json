@@ -1,0 +1,197 @@
+{
+  "evaluation_scope": "Step 1: One-time frozen evaluation on 100 test-half pairs (blinded, auto_merge off).",
+  "split_counts": {
+    "total_test_pairs": 100,
+    "human_ones": 24,
+    "human_zeros": 76
+  },
+  "provider": "aicredits",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "gate_0_85_precision_and_recall_passed": false,
+  "deepseek_alone": {
+    "metrics": {
+      "threshold": 0.5,
+      "precision": 0.8696,
+      "recall": 0.8333,
+      "f1": 0.8511,
+      "f05": 0.8621,
+      "tp": 20,
+      "fp": 3,
+      "fn": 4,
+      "tn": 73,
+      "predicted_pos": 23,
+      "support_pos": 24,
+      "support_neg": 76
+    },
+    "usage": {
+      "model": "deepseek/deepseek-v4.1-flash",
+      "http_calls": 10,
+      "retries": 0,
+      "prompt_tokens": 16271,
+      "completion_tokens": 4716,
+      "elapsed_sec": 29.06
+    },
+    "mistake_counts": {
+      "total_mistakes": 7,
+      "false_positives": 3,
+      "false_negatives": 4
+    },
+    "mistakes": {
+      "false_positives": [
+        {
+          "pair_id": "test_045",
+          "term_a": "Ada compiler",
+          "term_b": "Ada compiler effort",
+          "human_label": 0,
+          "teacher_pred": 1,
+          "teacher_reason": "'Ada compiler' and 'Ada compiler effort' are essentially the same in context, referring to the project or initiative."
+        },
+        {
+          "pair_id": "test_072",
+          "term_a": "graph exploration",
+          "term_b": "graph exploration algorithm",
+          "human_label": 0,
+          "teacher_pred": 1,
+          "teacher_reason": "'Graph exploration' and 'graph exploration algorithm' refer to the same concept in context, with the latter being the full form."
+        },
+        {
+          "pair_id": "test_094",
+          "term_a": "switch circuit",
+          "term_b": "switching circuit",
+          "human_label": 0,
+          "teacher_pred": 1,
+          "teacher_reason": "'Switch circuit' and 'switching circuit' are spelling/word-form variants denoting the same concept."
+        }
+      ],
+      "false_negatives": [
+        {
+          "pair_id": "test_011",
+          "term_a": "IEC 60617-12",
+          "term_b": "IEC 617-12",
+          "human_label": 1,
+          "teacher_pred": 0,
+          "teacher_reason": "\"IEC 60617-12\" and \"IEC 617-12\" are different numbering variants of the same IEC standard part."
+        },
+        {
+          "pair_id": "test_015",
+          "term_a": "electrical switching circuit",
+          "term_b": "switching circuit",
+          "human_label": 1,
+          "teacher_pred": 0,
+          "teacher_reason": "\"electrical switching circuit\" is a qualified variant of the broader \"switching circuit\"."
+        },
+        {
+          "pair_id": "test_053",
+          "term_a": "ANSI/IEEE Std 91",
+          "term_b": "ANSI/IEEE Std 91-1984",
+          "human_label": 1,
+          "teacher_pred": 0,
+          "teacher_reason": "ANSI/IEEE Std 91-1984 is a specific version of the broader standard ANSI/IEEE Std 91."
+        },
+        {
+          "pair_id": "test_070",
+          "term_a": "interpreter",
+          "term_b": "language interpreter",
+          "human_label": 1,
+          "teacher_pred": 0,
+          "teacher_reason": "An interpreter is a broader concept; 'language interpreter' is a qualified variant, not necessarily the same node."
+        }
+      ]
+    }
+  },
+  "two_stage_filter_then_deepseek": {
+    "stage1_threshold": 0.55,
+    "stage2_threshold": 0.2,
+    "survivors_count": 52,
+    "filtered_out_count": 48,
+    "filter_only_metrics": {
+      "threshold": 0.2,
+      "precision": 0.4423,
+      "recall": 0.9583,
+      "f1": 0.6053,
+      "f05": 0.4957,
+      "tp": 23,
+      "fp": 29,
+      "fn": 1,
+      "tn": 47,
+      "predicted_pos": 52,
+      "support_pos": 24,
+      "support_neg": 76
+    },
+    "filter_elapsed_sec": 40.59,
+    "llm_usage": {
+      "model": "deepseek/deepseek-v4.1-flash",
+      "http_calls": 6,
+      "retries": 0,
+      "prompt_tokens": 9100,
+      "completion_tokens": 2376,
+      "elapsed_sec": 15.19
+    },
+    "total_elapsed_sec": 55.78,
+    "metrics": {
+      "threshold": 0.5,
+      "precision": 0.913,
+      "recall": 0.875,
+      "f1": 0.8936,
+      "f05": 0.9052,
+      "tp": 21,
+      "fp": 2,
+      "fn": 3,
+      "tn": 74,
+      "predicted_pos": 23,
+      "support_pos": 24,
+      "support_neg": 76
+    },
+    "mistake_counts": {
+      "total_mistakes": 5,
+      "false_positives": 2,
+      "false_negatives": 3
+    },
+    "mistakes": {
+      "false_positives": [
+        {
+          "pair_id": "test_045",
+          "term_a": "Ada compiler",
+          "term_b": "Ada compiler effort",
+          "human_label": 0,
+          "teacher_pred": 1,
+          "teacher_reason": "'Ada compiler' and 'Ada compiler effort' refer to the same undertaking, with 'effort' being a descriptive variant."
+        },
+        {
+          "pair_id": "test_094",
+          "term_a": "switch circuit",
+          "term_b": "switching circuit",
+          "human_label": 0,
+          "teacher_pred": 1,
+          "teacher_reason": "Both terms refer to the same type of circuit, differing only in grammatical form."
+        }
+      ],
+      "false_negatives": [
+        {
+          "pair_id": "test_015",
+          "term_a": "electrical switching circuit",
+          "term_b": "switching circuit",
+          "human_label": 1,
+          "teacher_pred": 0,
+          "teacher_reason": "Electrical switching circuit is a qualified variant (electrical) of the broader switching circuit concept."
+        },
+        {
+          "pair_id": "test_053",
+          "term_a": "ANSI/IEEE Std 91",
+          "term_b": "ANSI/IEEE Std 91-1984",
+          "human_label": 1,
+          "teacher_pred": 0,
+          "teacher_reason": "ANSI/IEEE Std 91-1984 is a specific version of the standard, while ANSI/IEEE Std 91 is the base standard, so they are not identical."
+        },
+        {
+          "pair_id": "test_070",
+          "term_a": "interpreter",
+          "term_b": "language interpreter",
+          "human_label": 1,
+          "teacher_pred": 0,
+          "teacher_reason": "Filtered out by two-stage filter before LLM verification."
+        }
+      ]
+    }
+  }
+}

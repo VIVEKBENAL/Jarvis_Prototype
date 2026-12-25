@@ -1,0 +1,129 @@
+{
+  "evaluation_scope": "100 tuning-half pairs ONLY (human labels blinded from teacher LLM; test half untouched).",
+  "split_counts": {
+    "total_tuning_pairs": 100,
+    "human_ones": 24,
+    "human_zeros": 76
+  },
+  "teacher_model": {
+    "provider": "aicredits",
+    "requested_model": "deepseek/deepseek-v4.1-flash",
+    "model_used": "deepseek/deepseek-v4.1-flash",
+    "fallback_note": null,
+    "usage": {
+      "model": "deepseek/deepseek-v4.1-flash",
+      "http_calls": 10,
+      "retries": 0,
+      "prompt_tokens": 15940,
+      "completion_tokens": 4541,
+      "elapsed_sec": 24.17
+    },
+    "metrics_vs_human": {
+      "threshold": 0.5,
+      "precision": 0.9583,
+      "recall": 0.9583,
+      "f1": 0.9583,
+      "f05": 0.9583,
+      "tp": 23,
+      "fp": 1,
+      "fn": 1,
+      "tn": 75,
+      "predicted_pos": 24,
+      "support_pos": 24,
+      "support_neg": 76
+    },
+    "mistake_counts": {
+      "total_mistakes": 2,
+      "false_positives": 1,
+      "false_negatives": 1
+    },
+    "mistakes": {
+      "false_positives": [
+        {
+          "pair_id": "tune_023",
+          "term_a": "high-level language",
+          "term_b": "higher-level language",
+          "sentence_a": "For example, an automatic parallelizing compiler will frequently take in a high-level language program as an input and then transform the code and annotate it with parallel code annotations (e.g., OpenMP) or language constructs (e.g., Fortran's DOALL statements).",
+          "sentence_b": "Related software include decompilers, programs that translate from low-level languages to higher-level ones; programs that translate between high-level languages, usually called source-to-source compilers or transpilers; language rewriters, usually programs that translate the form of expressions without a change of language; and compiler-compilers, compilers that produce compilers (or parts of them), often in a generic and reusable way so as to be able to produce many differing compilers.",
+          "human_label": 0,
+          "teacher_pred": 1,
+          "teacher_reason": "High-level language and higher-level language are used as equivalent terms referring to the same class of programming languages."
+        }
+      ],
+      "false_negatives": [
+        {
+          "pair_id": "tune_060",
+          "term_a": "computer memory system",
+          "term_b": "memory system",
+          "sentence_a": "This extended Hamming code was popular in computer memory systems, starting with IBM 7030 Stretch in 1961, where it is known as SECDED (or SEC-DED, abbreviated from single error correction, double error detection).",
+          "sentence_b": "The initial type of this technology is known as symmetric multiprocessing (SMP), where a small number of CPUs share a coherent view of their memory system.",
+          "human_label": 1,
+          "teacher_pred": 0,
+          "teacher_reason": "Term_a is a qualified variant ('computer memory system') of the broader term_b ('memory system'), not an exact synonym."
+        }
+      ]
+    }
+  },
+  "cross_encoder_comparison_same_100_pairs": {
+    "best_cross_encoder_tuned_th_0_98": {
+      "threshold": 0.98,
+      "precision": 0.5,
+      "recall": 0.5417,
+      "f1": 0.52,
+      "f05": 0.5078,
+      "tp": 13,
+      "fp": 13,
+      "fn": 11,
+      "tn": 63,
+      "predicted_pos": 26,
+      "support_pos": 24,
+      "support_neg": 76
+    },
+    "best_cross_encoder_at_0_50": {
+      "threshold": 0.5,
+      "precision": 0.371,
+      "recall": 0.9583,
+      "f1": 0.5349,
+      "f05": 0.4228,
+      "tp": 23,
+      "fp": 39,
+      "fn": 1,
+      "tn": 37,
+      "predicted_pos": 62,
+      "support_pos": 24,
+      "support_neg": 76
+    },
+    "two_stage_tuned_0_85_0_86": {
+      "stage1_threshold": 0.85,
+      "stage2_threshold": 0.86,
+      "threshold": 0.86,
+      "precision": 0.5333,
+      "recall": 0.6667,
+      "f1": 0.5926,
+      "f05": 0.5556,
+      "tp": 16,
+      "fp": 14,
+      "fn": 8,
+      "tn": 62,
+      "predicted_pos": 30,
+      "support_pos": 24,
+      "support_neg": 76
+    },
+    "two_stage_wordnet_val_0_55_0_20": {
+      "stage1_threshold": 0.55,
+      "stage2_threshold": 0.2,
+      "threshold": 0.2,
+      "precision": 0.3934,
+      "recall": 1.0,
+      "f1": 0.5647,
+      "f05": 0.4478,
+      "tp": 24,
+      "fp": 37,
+      "fn": 0,
+      "tn": 39,
+      "predicted_pos": 61,
+      "support_pos": 24,
+      "support_neg": 76
+    }
+  }
+}
