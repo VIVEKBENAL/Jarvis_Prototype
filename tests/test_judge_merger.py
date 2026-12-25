@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import sqlite3
 from pathlib import Path
@@ -11,7 +12,7 @@ import pytest
 
 from jarvis.engine import Jarvis
 from jarvis.graph import GraphConfig, KnowledgeGraph
-from jarvis.llm import CallableLLMClient
+from jarvis.llm import CallableLLMClient, LLMError
 from jarvis.merging import (
     CallablePairScorer,
     EntityMerger,
@@ -20,10 +21,12 @@ from jarvis.merging import (
     build_node_source_sentence_lookup,
     estimate_judge_cost,
 )
-from jarvis.models import Triple
+from jarvis.models import MergeProposal, Triple
 from scripts.eval_teacher_tuning import _TEACHER_SYSTEM_PROMPT
 from scripts.stage1_judge_merges import (
+    apply_approved_review_csv,
     apply_approved_stage1_merges,
+    export_review_csv,
     parse_index_selection,
     prepare_work_db_copy,
     run_stage1_judge_dry_run,
@@ -273,6 +276,7 @@ def test_stage1_end_to_end_copy_preflight_judge_selective_apply_and_unmerge(
         judge_cache_path=judge_cache,
         proposals_cache_path=proposals_cache,
         proposals_report_path=proposals_report_path,
+        review_csv_path=tmp_path / "review1.csv",
         merger=merger_preflight,
     )
     assert llm_calls == 1
@@ -368,6 +372,7 @@ def test_max_batches_checkpoint_resumes_without_double_paying_and_enforces_spend
         judge_cache_path=judge_cache,
         proposals_cache_path=proposals_cache,
         proposals_report_path=proposals_report,
+        review_csv_path=tmp_path / "review2.csv",
         stage2_threshold=0.50,
         judge_batch_size=1,
         max_batches=1,
@@ -389,6 +394,7 @@ def test_max_batches_checkpoint_resumes_without_double_paying_and_enforces_spend
         judge_cache_path=judge_cache,
         proposals_cache_path=proposals_cache,
         proposals_report_path=proposals_report,
+        review_csv_path=tmp_path / "review2.csv",
         stage2_threshold=0.50,
         judge_batch_size=1,
         max_batches=5,
@@ -406,6 +412,7 @@ def test_max_batches_checkpoint_resumes_without_double_paying_and_enforces_spend
         judge_cache_path=judge_cache,
         proposals_cache_path=proposals_cache,
         proposals_report_path=proposals_report,
+        review_csv_path=tmp_path / "review2.csv",
         stage2_threshold=0.50,
         judge_batch_size=1,
         max_batches=5,
@@ -417,6 +424,126 @@ def test_max_batches_checkpoint_resumes_without_double_paying_and_enforces_spend
     assert r3["usage"]["candidates_cached"] == 1
     assert r3["usage"]["candidates_queried"] == 1
     assert r3["usage"]["stopped_reason"] == "completed"
+
+
+def test_review_csv_orders_lowest_confidence_first_and_applies_marks(tmp_path: Path) -> None:
+    review_csv = tmp_path / "review.csv"
+    props = [
+        MergeProposal(
+            source_id="a1",
+            target_id="b1",
+            source_label="High A",
+            target_label="High B",
+            score=0.99,
+            stage1_score=0.95,
+            stage2_score=0.99,
+            judge_verdict=True,
+            judge_reason="Exact match.",
+        ),
+        MergeProposal(
+            source_id="a2",
+            target_id="b2",
+            source_label="Low A",
+            target_label="Low B",
+            score=0.66,
+            stage1_score=0.60,
+            stage2_score=0.66,
+            would_drop_self_loops=[("a2", "rel", "b2")],
+            judge_verdict=True,
+            judge_reason="Likely equivalent.",
+        ),
+    ]
+    export_review_csv(props, {"a1": "S1", "b1": "S2", "a2": "S3", "b2": "S4"}, review_csv_path=review_csv)
+    with review_csv.open("r", encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    assert [r["index"] for r in rows] == ["1", "0"]
+    assert rows[0]["decision"] == ""
+    assert "self_loops(1)" in rows[0]["doubt_flags"]
+    assert "low_ce" in rows[0]["doubt_flags"]
+
+    # Mark row '0' approve and row '1' reject; apply onto a matching DB copy
+    work_db = tmp_path / "apply_csv.db"
+    kg = KnowledgeGraph()
+    kg.add_triple(Triple("High A", "rel", "X"))
+    kg.add_triple(Triple("High B", "rel2", "Y"))
+    kg.add_triple(Triple("Low A", "rel", "Low B"))
+    kg.save(work_db)
+
+    proposals_cache = tmp_path / "props.json"
+    proposals_cache.write_text(
+        json.dumps(
+            {
+                "accepted_proposals": [
+                    {
+                        "index": 0,
+                        "source_id": "high a",
+                        "target_id": "high b",
+                        "source_label": "High A",
+                        "target_label": "High B",
+                        "score": 0.99,
+                        "stage1_score": 0.95,
+                        "stage2_score": 0.99,
+                        "judge_verdict": True,
+                        "judge_reason": "Exact match.",
+                    },
+                    {
+                        "index": 1,
+                        "source_id": "low a",
+                        "target_id": "low b",
+                        "source_label": "Low A",
+                        "target_label": "Low B",
+                        "score": 0.66,
+                        "stage1_score": 0.60,
+                        "stage2_score": 0.66,
+                        "judge_verdict": True,
+                        "judge_reason": "Likely equivalent.",
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    rows[0]["decision"] = "reject"
+    rows[1]["decision"] = "approve"
+    with review_csv.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+
+    applied = apply_approved_review_csv(
+        review_csv,
+        work_db=work_db,
+        proposals_cache_path=proposals_cache,
+        applied_report_path=tmp_path / "applied_csv.json",
+    )
+    assert applied["applied_count"] == 1
+    reloaded = KnowledgeGraph.load(work_db)
+    assert "high b" in reloaded.nodes
+    assert "high a" not in reloaded.nodes
+    assert "low a" in reloaded.nodes and "low b" in reloaded.nodes
+
+
+def test_http_402_mid_run_preserves_completed_batches_cleanly(tmp_path: Path) -> None:
+    calls = 0
+
+    def failing_on_second_call(prompt: str, _sys: str = "") -> str:
+        nonlocal calls
+        calls += 1
+        if calls >= 2:
+            raise LLMError("Insufficient balance / budget reached", status_code=402)
+        items = json.loads(prompt.split("\n\n", 1)[1])
+        return json.dumps([{"id": it["id"], "reason": "ok", "same_concept": True} for it in items])
+
+    judge = LLMMergeJudge(CallableLLMClient(failing_on_second_call), batch_size=1, inter_batch_sleep=0.0)
+    cands = [
+        MergeProposal("a1", "b1", "A1", "B1", 0.9),
+        MergeProposal("a2", "b2", "A2", "B2", 0.8),
+    ]
+    decisions, usage = judge.adjudicate(cands, {}, cache_path=tmp_path / "c.json")
+    assert len(decisions) == 1
+    assert usage["stopped_reason"] == "spend_cap_reached"
+    assert usage["candidates_judged"] == 1
+    assert usage["candidates_remaining"] == 1
 
 
 def test_parse_index_selection_and_copy_guard(tmp_path: Path) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -36,6 +37,7 @@ DEFAULT_CORPUS_DIR = Path("data/corpus")
 DEFAULT_CANDIDATES_CACHE = Path("data/stage1_candidates.json")
 DEFAULT_JUDGE_CACHE = Path("data/stage1_judge_cache.json")
 DEFAULT_PROPOSALS_CACHE = Path("data/stage1_judge_proposals.json")
+DEFAULT_REVIEW_CSV = Path("data/stage1_merges_to_approve.csv")
 DEFAULT_PREFLIGHT_REPORT = Path("results/stage1_preflight_report.json")
 DEFAULT_PROPOSALS_REPORT = Path("results/stage1_proposals_report.json")
 DEFAULT_APPLIED_REPORT = Path("results/stage1_applied_report.json")
@@ -227,6 +229,78 @@ def run_stage1_preflight(
     return report
 
 
+def export_review_csv(
+    accepted_proposals: Sequence[MergeProposal],
+    sentence_lookup: dict[str, str],
+    review_csv_path: Path = DEFAULT_REVIEW_CSV,
+) -> Path:
+    """Export proposed merges sorted lowest-confidence / most doubtful first for manual approve/reject."""
+    rows: list[tuple[tuple[Any, ...], list[str]]] = []
+    for idx, prop in enumerate(accepted_proposals):
+        s2 = float(prop.stage2_score) if prop.stage2_score is not None else float(prop.score)
+        s1 = float(prop.stage1_score) if prop.stage1_score is not None else float(prop.score)
+        flags: list[str] = []
+        if prop.conflict_previews:
+            flags.append(f"conflicts({len(prop.conflict_previews)})")
+        if prop.would_drop_self_loops:
+            flags.append(f"self_loops({len(prop.would_drop_self_loops)})")
+        if s2 < 0.85:
+            flags.append("low_ce")
+        if s1 < 0.70:
+            flags.append("low_mpnet")
+
+        has_graph_risk = 1 if (prop.conflict_previews or prop.would_drop_self_loops) else 0
+        # Sort lowest Stage-2 confidence first, then lowest Stage-1 similarity, prioritizing any graph conflicts/loops.
+        sort_key = (round(s2, 6), round(s1, 6), -has_graph_risk, idx)
+        rows.append(
+            (
+                sort_key,
+                [
+                    str(idx),
+                    "",
+                    f"{s2:.6f}",
+                    f"{s1:.6f}",
+                    prop.source_label,
+                    prop.target_label,
+                    prop.judge_reason or "",
+                    sentence_lookup.get(prop.source_id, ""),
+                    sentence_lookup.get(prop.target_id, ""),
+                    "; ".join(flags),
+                    "; ".join(f"{a} {r} {b}" for a, r, b in prop.would_drop_self_loops),
+                    "; ".join(prop.conflict_previews),
+                    prop.source_id,
+                    prop.target_id,
+                ],
+            )
+        )
+
+    rows.sort(key=lambda item: item[0])
+    review_csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with review_csv_path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(
+            [
+                "index",
+                "decision",
+                "confidence_stage2",
+                "similarity_stage1",
+                "source_label",
+                "target_label",
+                "judge_reason",
+                "source_sentence",
+                "target_sentence",
+                "doubt_flags",
+                "would_drop_self_loops",
+                "conflict_previews",
+                "source_id",
+                "target_id",
+            ]
+        )
+        for _, row in rows:
+            writer.writerow(row)
+    return review_csv_path
+
+
 def run_stage1_judge_dry_run(
     *,
     work_db: Path = DEFAULT_WORK_DB,
@@ -235,8 +309,9 @@ def run_stage1_judge_dry_run(
     judge_cache_path: Path = DEFAULT_JUDGE_CACHE,
     proposals_cache_path: Path = DEFAULT_PROPOSALS_CACHE,
     proposals_report_path: Path = DEFAULT_PROPOSALS_REPORT,
+    review_csv_path: Path = DEFAULT_REVIEW_CSV,
     stage1_threshold: float = DEFAULT_DESIGN_B_STAGE1_THRESHOLD,
-    stage2_threshold: float = 0.50,
+    stage2_threshold: float = 0.65,
     judge_model: str = DEFAULT_JUDGE_MODEL,
     judge_batch_size: int = 10,
     max_batches: int | None = None,
@@ -252,10 +327,12 @@ def run_stage1_judge_dry_run(
             f"Working copy DB not found ({work_db}); run --plan first to create copy from data/corpus.db"
         )
 
-    eff_balance_fn = balance_fn
-    if eff_balance_fn is None and judge_client is None:
-        eff_balance_fn = fetch_aicredits_balance
-    balance_before = eff_balance_fn() if eff_balance_fn is not None else None
+    eff_balance_before_after = balance_fn
+    eff_loop_balance_fn = balance_fn
+    if balance_fn is None and judge_client is None:
+        eff_balance_before_after = lambda: fetch_aicredits_balance(include_credits=True)
+        eff_loop_balance_fn = lambda: fetch_aicredits_balance(include_credits=False)
+    balance_before = eff_balance_before_after() if eff_balance_before_after is not None else None
 
     active_merger = merger or build_design_b_merger(
         stage1_threshold=stage1_threshold,
@@ -266,13 +343,13 @@ def run_stage1_judge_dry_run(
         judge_cache_path=judge_cache_path,
     )
     jarvis = Jarvis(db_path=work_db, entity_merger=active_merger, auto_merge=False)
+    sentence_lookup: dict[str, str] | None = None
     try:
         assert jarvis.auto_merge is False
         node_before = len(jarvis.graph.nodes)
         edge_before = len(jarvis.graph.edges)
 
         candidate_pairs: list[tuple[str, str]] | None = None
-        sentence_lookup: dict[str, str] | None = None
         if candidates_cache_path.is_file():
             cached = json.loads(candidates_cache_path.read_text(encoding="utf-8"))
             cached_s1 = float(cached.get("stage1_threshold", stage1_threshold))
@@ -297,6 +374,11 @@ def run_stage1_judge_dry_run(
                     if c.get("target_sentence"):
                         sentence_lookup[str(c["target_id"])] = str(c["target_sentence"])
 
+        if sentence_lookup is None:
+            sentence_lookup = build_node_source_sentence_lookup(
+                jarvis.graph, corpus_dir=corpus_dir
+            )
+
         result = jarvis.propose_merges_detailed(
             threshold=stage1_threshold,
             verifier_threshold=stage2_threshold,
@@ -308,7 +390,7 @@ def run_stage1_judge_dry_run(
             judge_progress_fn=progress_fn or (lambda m: print(m, flush=True)),
             max_batches=max_batches,
             max_spend_inr=max_total_spend_inr,
-            balance_fn=eff_balance_fn,
+            balance_fn=eff_loop_balance_fn,
         )
         # Dry-run invariant: graph must NOT change during proposal generation
         assert len(jarvis.graph.nodes) == node_before
@@ -317,7 +399,7 @@ def run_stage1_judge_dry_run(
     finally:
         jarvis.close()
 
-    balance_after = eff_balance_fn() if eff_balance_fn is not None else None
+    balance_after = eff_balance_before_after() if eff_balance_before_after is not None else None
     billing_summary: dict[str, Any] = {}
     if balance_before is not None and balance_after is not None:
         credits_before = float(balance_before["credits_inr"])
@@ -327,11 +409,9 @@ def run_stage1_judge_dry_run(
         actual_run_cost = max(0.0, round(credits_before - credits_after, 6))
         key_delta = max(0.0, round(usage_after - usage_before, 6))
         queried_now = int(result.judge_usage.get("candidates_queried", 0))
-        judged_total = int(result.judge_usage.get("candidates_judged", 0))
         remaining = int(result.judge_usage.get("candidates_remaining", 0))
         total_cands = len(result.stage2_candidates)
         batches_now = int(result.judge_usage.get("batches_run", 0))
-        # Use non-zero measured cost (prefer credits delta, cross-check key delta).
         measured_cost = actual_run_cost if actual_run_cost > 0 else key_delta
         cost_per_pair = (measured_cost / queried_now) if queried_now > 0 else 0.0
         cost_per_batch = (measured_cost / batches_now) if batches_now > 0 else 0.0
@@ -366,6 +446,12 @@ def run_stage1_judge_dry_run(
         for idx, dec in enumerate(result.rejected_candidates)
     ]
 
+    export_review_csv(
+        result.accepted_proposals,
+        sentence_lookup or {},
+        review_csv_path=review_csv_path,
+    )
+
     proposals_cache_path.parent.mkdir(parents=True, exist_ok=True)
     proposals_cache_path.write_text(
         json.dumps(
@@ -392,6 +478,7 @@ def run_stage1_judge_dry_run(
         "max_batches_limit": max_batches,
         "max_total_spend_inr": max_total_spend_inr,
         "judge_model": judge_model,
+        "review_csv": review_csv_path.name,
         "usage": result.judge_usage,
         "billing": billing_summary,
         "summary": {
@@ -402,7 +489,7 @@ def run_stage1_judge_dry_run(
             "rejected_by_judge_count": len(result.rejected_candidates),
         },
         "proposed_merges": proposals_dicts,
-        "rejected_by_judge": rejected_dicts,
+        "rejected_sample_25": rejected_dicts[:25],
     }
     proposals_report_path.parent.mkdir(parents=True, exist_ok=True)
     proposals_report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -520,6 +607,39 @@ def apply_approved_stage1_merges(
     return report
 
 
+def apply_approved_review_csv(
+    review_csv_path: Path = DEFAULT_REVIEW_CSV,
+    *,
+    work_db: Path = DEFAULT_WORK_DB,
+    proposals_cache_path: Path = DEFAULT_PROPOSALS_CACHE,
+    proposals_report_path: Path = DEFAULT_PROPOSALS_REPORT,
+    applied_report_path: Path = DEFAULT_APPLIED_REPORT,
+) -> dict[str, Any]:
+    """Read approve/reject marks from the review CSV and apply ONLY approved merges reversibly."""
+    if not review_csv_path.is_file():
+        raise FileNotFoundError(f"Review CSV not found: {review_csv_path}")
+    approved: list[str] = []
+    with review_csv_path.open("r", encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            dec = (row.get("decision") or "").strip().lower()
+            if dec in {"approve", "approved", "yes", "y", "true", "1"}:
+                approved.append(str(int(row["index"])))
+            elif dec in {"", "reject", "rejected", "no", "n", "false", "0"}:
+                continue
+            else:
+                raise ValueError(
+                    f"Unsupported decision {dec!r} in {review_csv_path}; expected approve/reject or blank"
+                )
+    selection = ",".join(approved) if approved else "none"
+    return apply_approved_stage1_merges(
+        selection,
+        work_db=work_db,
+        proposals_cache_path=proposals_cache_path,
+        proposals_report_path=proposals_report_path,
+        applied_report_path=applied_report_path,
+    )
+
+
 def unmerge_stage1(
     target: str,
     *,
@@ -567,6 +687,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Apply ONLY approved proposal indices (e.g. 'all' or '0,1,3-5') reversibly to the copy DB",
     )
     mode.add_argument(
+        "--apply-csv",
+        type=Path,
+        default=None,
+        help="Read 'approve'/'reject' marks from review CSV and apply ONLY approved rows reversibly",
+    )
+    mode.add_argument(
         "--unmerge",
         type=str,
         default=None,
@@ -576,7 +702,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--work-db", type=Path, default=DEFAULT_WORK_DB)
     parser.add_argument("--corpus-dir", type=Path, default=DEFAULT_CORPUS_DIR)
     parser.add_argument("--stage1-threshold", type=float, default=DEFAULT_DESIGN_B_STAGE1_THRESHOLD)
-    parser.add_argument("--stage2-threshold", type=float, default=0.50)
+    parser.add_argument("--stage2-threshold", type=float, default=0.65)
     parser.add_argument("--batch-size", type=int, default=10)
     parser.add_argument("--max-batches", type=int, default=None)
     parser.add_argument("--max-spend-inr", type=float, default=50.0)
@@ -587,6 +713,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_arg_parser().parse_args(list(argv) if argv is not None else None)
     if args.apply is not None:
         report = apply_approved_stage1_merges(args.apply, work_db=args.work_db)
+        print(json.dumps(report, indent=2))
+        return 0
+    if args.apply_csv is not None:
+        report = apply_approved_review_csv(args.apply_csv, work_db=args.work_db)
         print(json.dumps(report, indent=2))
         return 0
     if args.unmerge is not None:

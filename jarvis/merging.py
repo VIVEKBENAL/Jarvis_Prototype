@@ -1123,8 +1123,8 @@ def build_aicredits_judge_client(
     model: str = DEFAULT_JUDGE_MODEL,
     dotenv_path: str | Path = ".env",
     timeout: float = 180.0,
-    max_retries: int = 3,
-    min_request_interval: float = 1.1,
+    max_retries: int = 5,
+    min_request_interval: float = 1.15,
 ) -> OpenAICompatibleClient:
     """Build an OpenAICompatibleClient pointed at AICredits using AICREDITS_API_KEY."""
     load_dotenv(dotenv_path, override=False)
@@ -1150,8 +1150,9 @@ def fetch_aicredits_balance(
     *,
     dotenv_path: str | Path = ".env",
     timeout: float = 15.0,
+    include_credits: bool = True,
 ) -> dict[str, Any]:
-    """Read current AICredits account balance and API key spend cap without mutating anything."""
+    """Read AICredits key spend (/auth/key) and optionally account balance (/credits)."""
     load_dotenv(dotenv_path, override=False)
     api_key = os.environ.get("AICREDITS_API_KEY", "").strip()
     if not api_key:
@@ -1167,13 +1168,23 @@ def fetch_aicredits_balance(
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
-    credits_data = _get_json("/credits").get("data", {})
     key_data = _get_json("/auth/key").get("data", {})
+    key_usage = float(key_data.get("usage", 0.0))
+    key_limit = float(key_data["limit"]) if key_data.get("limit") is not None else None
+    if include_credits:
+        credits_data = _get_json("/credits").get("data", {})
+        credits_inr = float(credits_data.get("credits_inr", 0.0))
+        total_usage = float(credits_data.get("total_usage", 0.0))
+    else:
+        credits_inr = (
+            max(0.0, key_limit - key_usage) if key_limit is not None else 1.0
+        )
+        total_usage = 0.0
     return {
-        "credits_inr": float(credits_data.get("credits_inr", 0.0)),
-        "key_usage_inr": float(key_data.get("usage", 0.0)),
-        "key_limit_inr": float(key_data["limit"]) if key_data.get("limit") is not None else None,
-        "account_total_usage_usd": float(credits_data.get("total_usage", 0.0)),
+        "credits_inr": credits_inr,
+        "key_usage_inr": key_usage,
+        "key_limit_inr": key_limit,
+        "account_total_usage_usd": total_usage,
     }
 
 
@@ -1304,13 +1315,33 @@ class LLMMergeJudge:
                 )
             prompt = format_judge_batch_prompt(batch_items)
             assert client is not None
-            if hasattr(client, "complete_with_metadata"):
-                resp = client.complete_with_metadata(prompt, system_prompt=self.system_prompt)  # type: ignore[attr-defined]
-                raw = resp.content
-            else:
-                raw = client.complete(prompt, system_prompt=self.system_prompt)
+            try:
+                parsed = None
+                for parse_try in range(2):
+                    if hasattr(client, "complete_with_metadata"):
+                        resp = client.complete_with_metadata(prompt, system_prompt=self.system_prompt)  # type: ignore[attr-defined]
+                        raw = resp.content
+                    else:
+                        raw = client.complete(prompt, system_prompt=self.system_prompt)
+                    try:
+                        parsed = parse_judge_batch_response(raw, expected_ids=expected_ids)
+                        break
+                    except ValueError:
+                        if parse_try == 1:
+                            raise
+                assert parsed is not None
+            except Exception as exc:
+                msg = str(exc).lower()
+                status = getattr(exc, "status_code", None)
+                if status in (402, 403) or any(
+                    tok in msg
+                    for tok in ("402", "credit", "budget", "limit", "balance", "insufficient", "quota", "spend")
+                ):
+                    stopped_reason = "spend_cap_reached"
+                else:
+                    stopped_reason = f"stopped_on_error: {type(exc).__name__}: {exc}"
+                break
 
-            parsed = parse_judge_batch_response(raw, expected_ids=expected_ids)
             for pid, verdict in parsed.items():
                 prop, item = pair_meta[pid]
                 key = _proposal_cache_key(prop)
