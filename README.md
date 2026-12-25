@@ -144,3 +144,20 @@ Export any JARVIS SQLite database (strictly read-only via `?mode=ro`) to `graph.
 - By default, this exports `data/corpus.db` to `graph.json`, serves `graph_viewer/index.html` and `/graph.json` only on `127.0.0.1`, and opens it in your browser. Press `Ctrl+C` to stop the server.
 - To view a different database or output path: `.\.venv\Scripts\python.exe -m scripts.view_graph path/to/other.db -o graph.json` (use `--no-browser` to serve without auto-opening a tab).
 - When served over `http://127.0.0.1:<port>/`, `index.html` automatically fetches `graph.json` and calls `window.loadGraph(data)`; drag-and-drop and the file picker remain active if you want to load another JSON file manually (or add `?manual=1` / open `index.html` directly from `file://`). Internet access to `cdn.jsdelivr.net` is needed for Three.js and `d3-force-3d`.
+
+## Stage 1: Design B Entity-Merge Judge (`scripts/stage1_judge_merges.py`)
+
+Design B filters all unordered node pairs locally (`best_bi_encoder_full` with `max_seq_length=32` at `>= 0.55`, then `best_cross_encoder` at `>= 0.65`) and sends surviving pairs with source sentences to `deepseek/deepseek-v4.1-flash` (`batch_size=10`, frozen ontologist prompt) in strict dry-run mode (`auto_merge=False`):
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.stage1_judge_merges --plan
+.\.venv\Scripts\python.exe -m scripts.stage1_judge_merges --judge --stage1-threshold 0.55 --stage2-threshold 0.65 --batch-size 10 --max-spend-inr 50.0
+.\.venv\Scripts\python.exe -m scripts.stage1_judge_merges --apply-csv data/stage1_merges_to_approve_completed.csv --work-db data/corpus_stage1_copy.db --backup-db data/corpus_stage1_copy.backup.db
+```
+
+- **Judge dry-run results (`results/stage1_proposals_report.json`)**: Out of `7,097,028` node pairs in a copy of `data/corpus.db`, `10,084` passed `MPNet >= 0.55` and `4,110` passed `CrossEncoder >= 0.65`. Judging all `4,110` candidates cost `₹42.77` total (`₹1.05` 10-batch trial + `₹41.72` 401-batch completion; `621,442` prompt / `196,625` completion tokens in the 401-batch run), yielding **`236` proposed merges** (`3,874` rejected) with `0` merges applied during judging.
+- **Review provenance limitation**: The `236` proposed merges in `data/stage1_merges_to_approve_completed.csv` (`183` `approve`, `53` `reject`, `0` blanks) were **decided by an AI assistant (`Claude`), not hand-reviewed by the user**.
+- **Applied copy-DB snapshot & reversibility (`results/stage1_applied_report.json`)**: `data/corpus.db` was left untouched (`df48f0...`), `data/corpus_stage1_copy.db` was backed up to `data/corpus_stage1_copy.backup.db`, and **`165` non-overlapping approved merges** were applied (`18` overlapping approved pairs skipped because an earlier approved merge already collapsed an endpoint; `11` self-loops dropped, `0` conflicts):
+  - **Before**: `3,768` nodes, `3,469` edges, `578` connected components
+  - **After (`data/corpus_stage1_copy.db`)**: **`3,603` nodes** (`-165`), **`3,449` edges** (`-20`), **`502` connected components** (`-76`)
+  - **Verified reversible**: Single-merge `unmerge(merge_id)` and full reverse-order `unmerge("all")` after SQLite reload on a temporary verification copy restored the exact original counts (`3,768` nodes, `3,469` edges, `578` connected components, `0` active merges). `auto_merge` remains `False` by default.

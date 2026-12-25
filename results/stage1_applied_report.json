@@ -1,0 +1,2087 @@
+{
+  "stage": "Stage 1 Approved Merges Applied (reversible via jarvis.unmerge)",
+  "auto_merge": false,
+  "review_provenance": "Reviewed in data/stage1_merges_to_approve_completed.csv by an AI assistant (Claude), not hand-reviewed by the user.",
+  "csv_decision_summary": {
+    "total_rows": 236,
+    "approved_rows": 183,
+    "rejected_rows": 53,
+    "blank_rows": 0
+  },
+  "approved_selection": "0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,18,19,20,21,22,23,24,25,26,27,28,29,30,31,33,34,35,36,37,38,39,42,43,44,45,48,49,50,51,52,53,54,55,56,57,59,60,61,62,63,64,66,67,68,69,70,71,72,73,74,75,76,78,79,80,81,82,85,86,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,105,106,107,109,110,111,112,114,116,117,118,119,120,121,123,124,125,126,127,128,132,133,135,136,137,140,141,142,145,146,147,149,151,152,154,156,157,158,159,161,162,163,164,165,167,168,169,170,171,173,174,175,176,177,178,180,182,183,184,185,187,188,189,190,191,192,193,194,195,196,198,200,202,203,205,206,208,211,215,218,219,220,222,223,224,227,228,229,231,233,235",
+  "approved_indices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    42,
+    43,
+    44,
+    45,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    78,
+    79,
+    80,
+    81,
+    82,
+    85,
+    86,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    105,
+    106,
+    107,
+    109,
+    110,
+    111,
+    112,
+    114,
+    116,
+    117,
+    118,
+    119,
+    120,
+    121,
+    123,
+    124,
+    125,
+    126,
+    127,
+    128,
+    132,
+    133,
+    135,
+    136,
+    137,
+    140,
+    141,
+    142,
+    145,
+    146,
+    147,
+    149,
+    151,
+    152,
+    154,
+    156,
+    157,
+    158,
+    159,
+    161,
+    162,
+    163,
+    164,
+    165,
+    167,
+    168,
+    169,
+    170,
+    171,
+    173,
+    174,
+    175,
+    176,
+    177,
+    178,
+    180,
+    182,
+    183,
+    184,
+    185,
+    187,
+    188,
+    189,
+    190,
+    191,
+    192,
+    193,
+    194,
+    195,
+    196,
+    198,
+    200,
+    202,
+    203,
+    205,
+    206,
+    208,
+    211,
+    215,
+    218,
+    219,
+    220,
+    222,
+    223,
+    224,
+    227,
+    228,
+    229,
+    231,
+    233,
+    235
+  ],
+  "requested_count": 183,
+  "applied_count": 165,
+  "skipped_overlapping_count": 18,
+  "skipped_overlapping": [
+    {
+      "index": 45,
+      "source_id": "lan",
+      "target_id": "local area network (lan)",
+      "source_label": "LAN",
+      "target_label": "local area network (LAN)",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 52,
+      "source_id": "hamming(7,4)",
+      "target_id": "[7,4] hamming code",
+      "source_label": "Hamming(7,4)",
+      "target_label": "[7,4] Hamming code",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 63,
+      "source_id": "machine learning method",
+      "target_id": "machine learning algorithm",
+      "source_label": "machine learning method",
+      "target_label": "machine learning algorithm",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 67,
+      "source_id": "von neumann stored-program machine",
+      "target_id": "john von neumann's model",
+      "source_label": "von Neumann stored-program machine",
+      "target_label": "John von Neumann's model",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 94,
+      "source_id": "hebb",
+      "target_id": "d. o. hebb",
+      "source_label": "Hebb",
+      "target_label": "D. O. Hebb",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 111,
+      "source_id": "nand logical operation",
+      "target_id": "nand",
+      "source_label": "NAND logical operation",
+      "target_label": "NAND",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 121,
+      "source_id": "double error",
+      "target_id": "double bit error",
+      "source_label": "double error",
+      "target_label": "double bit error",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 137,
+      "source_id": "assembly code",
+      "target_id": "assembly",
+      "source_label": "assembly code",
+      "target_label": "assembly",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 152,
+      "source_id": "primary storage",
+      "target_id": "primary memory",
+      "source_label": "primary storage",
+      "target_label": "primary memory",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 154,
+      "source_id": "hyperparameter tuning",
+      "target_id": "hyperparameter optimization",
+      "source_label": "hyperparameter tuning",
+      "target_label": "hyperparameter optimization",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 158,
+      "source_id": "higher-level language",
+      "target_id": "high-level programming language",
+      "source_label": "higher-level language",
+      "target_label": "high-level programming language",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 169,
+      "source_id": "hamming(7,4)",
+      "target_id": "[7,4,3] code",
+      "source_label": "Hamming(7,4)",
+      "target_label": "[7,4,3] code",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 170,
+      "source_id": "wifi",
+      "target_id": "wi-fi",
+      "source_label": "WiFi",
+      "target_label": "Wi-Fi",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 173,
+      "source_id": "[7,4,3] code",
+      "target_id": "hamming(7,4) code",
+      "source_label": "[7,4,3] code",
+      "target_label": "Hamming(7,4) code",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 184,
+      "source_id": "(3,1) code",
+      "target_id": "(3,1) repetition",
+      "source_label": "(3,1) code",
+      "target_label": "(3,1) repetition",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 189,
+      "source_id": "star topology",
+      "target_id": "star",
+      "source_label": "star topology",
+      "target_label": "star",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 195,
+      "source_id": "odd numbered bit-error",
+      "target_id": "odd number of bit change",
+      "source_label": "odd numbered bit-error",
+      "target_label": "odd number of bit change",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    },
+    {
+      "index": 205,
+      "source_id": "hard disk drive",
+      "target_id": "hard drive",
+      "source_label": "hard disk drive",
+      "target_label": "hard drive",
+      "reason": "endpoint_already_merged_by_earlier_approved_pair"
+    }
+  ],
+  "graph_before": {
+    "node_count": 3768,
+    "edge_count": 3469,
+    "connected_components": 578
+  },
+  "graph_after": {
+    "node_count": 3603,
+    "edge_count": 3449,
+    "connected_components": 502
+  },
+  "unmerge_verification": {
+    "verified": true,
+    "active_merges_tested": 165,
+    "single_unmerge_id": "2427e3bd0ba5484bbd225cddbb77038e",
+    "single_unmerge_reverted_after_reload": true,
+    "nodes_after_single_unmerge": 3604,
+    "full_unmerge_count": 165,
+    "remaining_active_merges": 0,
+    "restored_node_count": 3768,
+    "restored_edge_count": 3469,
+    "restored_connected_components": 578,
+    "matches_original_counts": true
+  },
+  "applied_merges": [
+    {
+      "merge_id": "00e23993f3094601be06f2c4d97152bd",
+      "source_id": "mu\u1e25ammad ibn m\u016bs\u0101 al-khw\u0101rizm\u012b",
+      "target_id": "al-khwarizmi",
+      "score": 0.999964,
+      "reason": "design_b_judge: Both terms refer to the same 9th-century Persian mathematician, with the full name and the shortened form being equivalent.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "c5b6dd8953ec4bb3a42e3cb194983828",
+      "source_id": "david rumelhart",
+      "target_id": "david e. rumelhart",
+      "score": 0.999926,
+      "reason": "design_b_judge: David Rumelhart and David E. Rumelhart refer to the same person, with the middle initial being a spelling variant.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "8c2121b65eda447b97c13024b8c3e51e",
+      "source_id": "robert norman",
+      "target_id": "bob norman",
+      "score": 0.999906,
+      "reason": "design_b_judge: Robert Norman and Bob Norman refer to the same person, with 'Bob' being a common nickname for 'Robert'.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "948570f7b8ac4cbd973bb229e69494b9",
+      "source_id": "hinton",
+      "target_id": "geoffrey hinton",
+      "score": 0.999905,
+      "reason": "design_b_judge: Hinton is a shortened form of Geoffrey Hinton, referring to the same individual in the context of AlexNet.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "ff20d5e756874f0884a9025bcffdebd0",
+      "source_id": "john presper eckert",
+      "target_id": "j. presper eckert",
+      "score": 0.999857,
+      "reason": "design_b_judge: 'John Presper Eckert' and 'J. Presper Eckert' refer to the same person, with the first name abbreviated.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "0055d822c6b649aa800f22c3882bddd4",
+      "source_id": "frank rosenblatt",
+      "target_id": "rosenblatt",
+      "score": 0.999852,
+      "reason": "design_b_judge: 'Rosenblatt' is a shortened form of 'Frank Rosenblatt' referring to the same person.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "d1f50aae0aa44f54bd79a258d5c8b0ff",
+      "source_id": "schmidhuber",
+      "target_id": "j\u00fcrgen schmidhuber",
+      "score": 0.999832,
+      "reason": "design_b_judge: 'Schmidhuber' is a shortened reference to J\u00fcrgen Schmidhuber, the same person.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "6f53905ea69646448bbc6d889f9875aa",
+      "source_id": "d. o. hebb",
+      "target_id": "donald hebb",
+      "score": 0.999723,
+      "reason": "design_b_judge: D. O. Hebb is an abbreviation of Donald Hebb, referring to the same person.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "7b2c6864670d44e19687279428a12f1a",
+      "source_id": "hebb",
+      "target_id": "donald hebb",
+      "score": 0.999621,
+      "reason": "design_b_judge: 'Hebb' is a shortened reference to Donald Hebb, the same person.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "aad3201179dd42bda59110803dc23b86",
+      "source_id": "institute of electrical and electronics engineers (ieee)",
+      "target_id": "ieee",
+      "score": 0.999496,
+      "reason": "design_b_judge: 'IEEE' is the standard abbreviation for 'Institute of Electrical and Electronics Engineers'.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "05f0531b672e4f4ab2930a9d1e909887",
+      "source_id": "synchronous digital hierarchy (sdh)",
+      "target_id": "sdh",
+      "score": 0.999061,
+      "reason": "design_b_judge: SDH is the abbreviation for Synchronous Digital Hierarchy, making them equivalent terms.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "39656f96d7f249acb44c2df9d09199bb",
+      "source_id": "prune and search algorithm",
+      "target_id": "prune and search",
+      "score": 0.999003,
+      "reason": "design_b_judge: Prune and search algorithm is the full form of prune and search, referring to the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "8e76b75e4f42403499f55c8722d747f5",
+      "source_id": "richard hamming",
+      "target_id": "hamming",
+      "score": 0.998829,
+      "reason": "design_b_judge: Hamming is a shortened reference to Richard Hamming, the same person.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "e83ea86ee7ee44c2aad5d920cbc8f333",
+      "source_id": "nosql",
+      "target_id": "nosql database",
+      "score": 0.998703,
+      "reason": "design_b_judge: NoSQL is the category of non-relational databases and a NoSQL database is an instance of that category, essentially the same concept in context.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "98ee4d44edbc4933a8734a3af96ea390",
+      "source_id": "end-to-end encryption (e2ee)",
+      "target_id": "end-to-end encryption",
+      "score": 0.998646,
+      "reason": "design_b_judge: The abbreviation E2EE is the full-form equivalent of end-to-end encryption.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "742bcaaec9e74b25a52f36b6dbf4870a",
+      "source_id": "ieee std 91-1984",
+      "target_id": "ansi/ieee std 91-1984",
+      "score": 0.998408,
+      "reason": "design_b_judge: IEEE Std 91-1984 and ANSI/IEEE Std 91-1984 refer to the same standard, differing only by the ANSI prefix.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "c840af3ea0934e668f6901800edc3fa5",
+      "source_id": "hamming(7,4)",
+      "target_id": "hamming(7,4) code",
+      "score": 0.998396,
+      "reason": "design_b_judge: Hamming(7,4) and Hamming(7,4) code denote the same specific Hamming code.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "1785fb2746bf4bb289848fa507bac677",
+      "source_id": "local area network (lan)",
+      "target_id": "local area network",
+      "score": 0.998329,
+      "reason": "design_b_judge: The terms are identical except for the parenthetical abbreviation, which is a standard spelling variant of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "3d70c2ddd1834951ad24b261ed82a177",
+      "source_id": "single-error correcting and double-error detecting",
+      "target_id": "single error correction, double error detection",
+      "score": 0.99828,
+      "reason": "design_b_judge: Both phrases describe the same error-correcting code property, one as an adjective phrase and the other as a noun phrase, both abbreviated SECDED.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "6eb0af938d4f47c2bb5ad09381c76088",
+      "source_id": "binary decoder circuitry",
+      "target_id": "binary decoder",
+      "score": 0.998192,
+      "reason": "design_b_judge: 'Binary decoder circuitry' is a descriptive phrase for the same binary decoder component, used interchangeably in context.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "fd3023d506614dc589bf78f23a782daa",
+      "source_id": "probably approximately correct learning model",
+      "target_id": "probably approximately correct learning",
+      "score": 0.998122,
+      "reason": "design_b_judge: 'Probably approximately correct learning model' and 'probably approximately correct learning' refer to the same theoretical framework.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "1fab1a1b337b45db8a870fd0f49fac13",
+      "source_id": "network interface controller",
+      "target_id": "network interface controller (nic)",
+      "score": 0.997678,
+      "reason": "design_b_judge: Both terms refer to the same concept, with one being the full form and the other the abbreviation.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "7cbc373ed2fc4fac835518cc3f453048",
+      "source_id": "newsql database",
+      "target_id": "newsql",
+      "score": 0.997672,
+      "reason": "design_b_judge: NewSQL database and NewSQL refer to the same class of databases; the term is used interchangeably.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "1c0c7b065f164243a82d3d653d0ca417",
+      "source_id": "oracle database",
+      "target_id": "oracle",
+      "score": 0.997615,
+      "reason": "design_b_judge: Oracle is the shortened form of Oracle Database, referring to the same product.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "4b56ce81b5ec4a45b66849e8103a1958",
+      "source_id": "mos semiconductor memory",
+      "target_id": "mos memory",
+      "score": 0.997592,
+      "reason": "design_b_judge: MOS semiconductor memory and MOS memory are synonymous terms for the same type of memory technology.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "91f3d2d40369487fb642aa25c71c9255",
+      "source_id": "divide-and-conquer algorithm",
+      "target_id": "divide-and-conquer",
+      "score": 0.997523,
+      "reason": "design_b_judge: 'divide-and-conquer' is the short form of 'divide-and-conquer algorithm' as used in the identical source sentences.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "8aac6d6b32124882947ee324f66e5111",
+      "source_id": "world wide web (www)",
+      "target_id": "world wide web",
+      "score": 0.997501,
+      "reason": "design_b_judge: 'World Wide Web (WWW)' and 'World Wide Web' refer to the same concept, with the former including its abbreviation.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "ab73c904168046afbfdce697edd304a6",
+      "source_id": "hamming(7,4) code",
+      "target_id": "[7,4] hamming code",
+      "score": 0.997481,
+      "reason": "design_b_judge: 'Hamming(7,4) code' and '[7,4] Hamming code' are notational variants of the same error-correcting code.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "dba78570a90e45ee91d6aa001842e893",
+      "source_id": "manchester mark 1",
+      "target_id": "manchester mark i",
+      "score": 0.997375,
+      "reason": "design_b_judge: 'Manchester Mark 1' and 'Manchester Mark I' are spelling variants of the same computer.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "2d450c1caed24d88a920c19e6e58c687",
+      "source_id": "machine learning method",
+      "target_id": "machine learning approach",
+      "score": 0.997287,
+      "reason": "design_b_judge: Both refer generically to methods/approaches in machine learning; the terms are used interchangeably in context.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "c7ad598d190748ddbe6ef720fcc4cbb8",
+      "source_id": "ibm 370 series",
+      "target_id": "ibm system/370",
+      "score": 0.997014,
+      "reason": "design_b_judge: IBM 370 series and IBM System/370 refer to the same IBM mainframe family.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "fcfc3a49ab9d4ad1b79c9f23027e3cbc",
+      "source_id": "john von neumann's model",
+      "target_id": "von neumann architecture",
+      "score": 0.996886,
+      "reason": "design_b_judge: John von Neumann's model and von Neumann architecture refer to the same stored-program computer design concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "5ce739bf922340789818530bef2c6249",
+      "source_id": "empirical risk minimization",
+      "target_id": "empirical risk minimisation",
+      "score": 0.996705,
+      "reason": "design_b_judge: empirical risk minimization and empirical risk minimisation are US/UK spelling variants of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "bd67edfc445345d9b68833accaceb359",
+      "source_id": "cmos technology",
+      "target_id": "cmos",
+      "score": 0.996653,
+      "reason": "design_b_judge: CMOS technology is the full form of the abbreviation CMOS, referring to the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "c6e2d01054c04580b35862c9a71df76d",
+      "source_id": "self-learning method",
+      "target_id": "self-learning algorithm",
+      "score": 0.9966,
+      "reason": "design_b_judge: Self-learning method and self-learning algorithm are synonymous descriptions of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "6b6057f59e1d4c8c9a0790046ffbfbfb",
+      "source_id": "delay line",
+      "target_id": "delay-line memory",
+      "score": 0.996458,
+      "reason": "design_b_judge: Delay line and delay-line memory refer to the same storage concept, with the latter being a more specific phrasing.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "b2587b2afa384b458dee26d7f875d2b6",
+      "source_id": "analysis of algorithm",
+      "target_id": "algorithm analysis",
+      "score": 0.996329,
+      "reason": "design_b_judge: Analysis of algorithm and algorithm analysis are synonymous phrases referring to the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "5cfb38a3917c446194e951c705ea72fe",
+      "source_id": "bell laboratories",
+      "target_id": "bell labs",
+      "score": 0.996283,
+      "reason": "design_b_judge: Bell Laboratories and Bell Labs are the same institution, one being the full form and the other the abbreviation.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "4ac70bf4958a4a3db4958aeca1c19489",
+      "source_id": "(72,64) hamming code",
+      "target_id": "(72,64) code",
+      "score": 0.995768,
+      "reason": "design_b_judge: Both terms refer to the same (72,64) Hamming code in identical sentences.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "e6e79b7170b34a48a5b26e172f24f889",
+      "source_id": "generalization error",
+      "target_id": "generalisation error",
+      "score": 0.995645,
+      "reason": "design_b_judge: Generalization error and generalisation error are spelling variants of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "0881019eff8a4a1eaa035442ed56bd22",
+      "source_id": "nand flash",
+      "target_id": "nand flash memory",
+      "score": 0.995593,
+      "reason": "design_b_judge: NAND flash and NAND flash memory refer to the same memory technology.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "aa37b1c5bdbe4e4b9519baf25f7095b4",
+      "source_id": "random-access memory",
+      "target_id": "random-access computer memory",
+      "score": 0.994381,
+      "reason": "design_b_judge: Random-access memory and random-access computer memory are synonymous terms for the same type of memory.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "8b99f059df3147e68b95aadec2f43aae",
+      "source_id": "metropolitan area network (man)",
+      "target_id": "metropolitan area network",
+      "score": 0.99427,
+      "reason": "design_b_judge: Term A is the abbreviation-expanded form of term B, referring to the same network type.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "2e6c843ad6594270bd9a2dead73c807f",
+      "source_id": "distinctive shape symbol",
+      "target_id": "distinctive shape",
+      "score": 0.993816,
+      "reason": "design_b_judge: Both terms refer to the same distinctive-shape symbol concept, with one being a hyphenation variant of the other.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "3275eb4256f54339b7a3eef71c06d0c3",
+      "source_id": "high-level programming language",
+      "target_id": "high-level language",
+      "score": 0.993487,
+      "reason": "design_b_judge: Both terms refer to the same class of programming languages, with 'programming' being an optional qualifier.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "11da5a0bd82b41af892b6649e545666a",
+      "source_id": "logic operation",
+      "target_id": "logical operation",
+      "score": 0.993428,
+      "reason": "design_b_judge: 'Logic operation' and 'logical operation' are spelling variants of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "767a1c71e6bb4f76ba494e1f454622e8",
+      "source_id": "cluster analysis",
+      "target_id": "clustering",
+      "score": 0.993113,
+      "reason": "design_b_judge: Cluster analysis and clustering are synonymous terms for the same data grouping technique.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "df7ffe4e7ca94e2a9979ea38c781798f",
+      "source_id": "datapoint corporation",
+      "target_id": "datapoint",
+      "score": 0.992758,
+      "reason": "design_b_judge: Datapoint is a shortened form of Datapoint Corporation, referring to the same company.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "5febc5970e2341fdafc276b8d83d5a15",
+      "source_id": "central processor",
+      "target_id": "central processing unit",
+      "score": 0.992718,
+      "reason": "design_b_judge: Central processor is explicitly given as an alias for central processing unit in the source sentence.",
+      "self_loops_dropped": [
+        [
+          "central processing unit",
+          "also_known_as",
+          "central processor"
+        ]
+      ],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "bd57149389f84c7ca57e09f788ba9b75",
+      "source_id": "backpropagation algorithm",
+      "target_id": "backpropagation",
+      "score": 0.992607,
+      "reason": "design_b_judge: Both terms refer to the same algorithm; 'backpropagation' is the short form of 'backpropagation algorithm'.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "b66d8baa37f149569c963ad592ae1982",
+      "source_id": "lsi component",
+      "target_id": "lsi chip",
+      "score": 0.992286,
+      "reason": "design_b_judge: 'LSI component' and 'LSI chip' refer to the same type of integrated circuit component.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "9e973a9243e44f0f903690027b0a5e0f",
+      "source_id": "single bit-error",
+      "target_id": "single-bit error",
+      "score": 0.992279,
+      "reason": "design_b_judge: Hyphenation variant of the same error type; identical concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "9f99fca2c8a34621beccffe3f1aa08ce",
+      "source_id": "nand",
+      "target_id": "nand gate",
+      "score": 0.991693,
+      "reason": "design_b_judge: NAND is the logic operation/gate name, and 'NAND gate' is the physical device implementing it; the terms are used interchangeably in context.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "12fa8a1e188244f3bea87b45fd5a5c41",
+      "source_id": "logical function",
+      "target_id": "logical operation",
+      "score": 0.991681,
+      "reason": "design_b_judge: Logical function and logical operation both refer to Boolean operations performed on binary inputs, used synonymously in these contexts.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "9a0b454a020c4f39a933723add12a0dc",
+      "source_id": "transformer",
+      "target_id": "transformer architecture",
+      "score": 0.991457,
+      "reason": "design_b_judge: Transformer and transformer architecture refer to the same neural network architecture.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "c5386b91140d4b91a002e1bd1d441b19",
+      "source_id": "ring",
+      "target_id": "ring network",
+      "score": 0.990601,
+      "reason": "design_b_judge: \"ring\" in the sentence refers to a network topology, which is the same concept as \"ring network\".",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "027339a2e1774c6e80948d1ffeed8bae",
+      "source_id": "computing resource",
+      "target_id": "computer resource",
+      "score": 0.990214,
+      "reason": "design_b_judge: 'Computing resource' and 'computer resource' are spelling variants referring to the same concept of resources used by computers.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "55aa6964010a40328a634015e9d51c47",
+      "source_id": "mos technology",
+      "target_id": "mos process",
+      "score": 0.989739,
+      "reason": "design_b_judge: MOS technology and MOS process refer to the same metal-oxide-semiconductor fabrication concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "0c9d6b4680d64c11a4573c7a56cc185d",
+      "source_id": "cross-compiler",
+      "target_id": "cross compiler",
+      "score": 0.989644,
+      "reason": "design_b_judge: 'cross-compiler' and 'cross compiler' are hyphenation/spacing variants of the same term.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "be49d2f2e7064787add6909cb69546dd",
+      "source_id": "multi-core cpu",
+      "target_id": "multi-core processor",
+      "score": 0.989398,
+      "reason": "design_b_judge: Both terms refer to the same concept of a processor with multiple cores on a single chip.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "236af93437ba4bd2b0b891c474687dbf",
+      "source_id": "hyperparameter optimization",
+      "target_id": "hyperparameter optimisation",
+      "score": 0.989208,
+      "reason": "design_b_judge: Hyperparameter optimization and hyperparameter optimisation are American and British spelling variants of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "f4fad567f7a24f989f449e40801f047c",
+      "source_id": "secded scheme",
+      "target_id": "secded",
+      "score": 0.988736,
+      "reason": "design_b_judge: SECDED scheme is just the full phrasing of the SECDED abbreviation, denoting the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "34b39d0958ab4363a3244e65fdc5a41e",
+      "source_id": "flip-flop circuit",
+      "target_id": "flip-flop",
+      "score": 0.988688,
+      "reason": "design_b_judge: Flip-flop circuit is the full form of flip-flop, referring to the same bistable circuit concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "8828695b9fb343cca2c9c8783af0948b",
+      "source_id": "double bit error",
+      "target_id": "double-bit error",
+      "score": 0.987967,
+      "reason": "design_b_judge: Double bit error and double-bit error are spelling/hyphenation variants of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "84a3143b43754da48f1efa02ebaf3037",
+      "source_id": "neighbor node",
+      "target_id": "neighbor",
+      "score": 0.987937,
+      "reason": "design_b_judge: \"neighbor node\" is the full form of \"neighbor\" in the same sentence context, referring to the same adjacent node concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "65f60300c8094884bcd133b9df3c715f",
+      "source_id": "synchronous optical networking (sonet)",
+      "target_id": "sonet",
+      "score": 0.987258,
+      "reason": "design_b_judge: SONET is the standard abbreviation for Synchronous optical networking, so they denote the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "affba064bf9642a8b3e90c625879bf86",
+      "source_id": "behavioural environment",
+      "target_id": "behavioral environment",
+      "score": 0.987202,
+      "reason": "design_b_judge: Behavioural and behavioral are British/American spelling variants of the same term.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "d4f7d2eee7244f4dae32f8bd0ea0ccbc",
+      "source_id": "black box system",
+      "target_id": "black box",
+      "score": 0.986883,
+      "reason": "design_b_judge: 'Black box system' and 'black box' both refer to the same opaque-system concept, with the former being a minor phrasing variant.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "c66aa5ba346a45e39803f912b63b6aab",
+      "source_id": "magnetic core memory",
+      "target_id": "magnetic-core memory",
+      "score": 0.986768,
+      "reason": "design_b_judge: 'Magnetic core memory' and 'magnetic-core memory' are hyphenation variants of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "43978b61428e466686469c48d269246a",
+      "source_id": "exclusive or statement",
+      "target_id": "exclusive or",
+      "score": 0.98636,
+      "reason": "design_b_judge: Exclusive OR statement and Exclusive OR refer to the same logic gate concept in the identical source sentence.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "6046a8242dd148529066c67869e55afc",
+      "source_id": "codasyl model",
+      "target_id": "codasyl approach",
+      "score": 0.98575,
+      "reason": "design_b_judge: The CODASYL model and CODASYL approach both refer to the same network data model standard from the Database Task Group.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "4a48574c24894e8481a6880f36ae61a9",
+      "source_id": "object-oriented database",
+      "target_id": "object database",
+      "score": 0.984792,
+      "reason": "design_b_judge: \"Object-oriented database\" and \"object database\" are synonymous terms for the same type of database.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "136a94616e1c41fdb090b7e91c205432",
+      "source_id": "digital logic circuit",
+      "target_id": "digital circuit",
+      "score": 0.984021,
+      "reason": "design_b_judge: Digital logic circuit and digital circuit are used interchangeably to refer to the same type of circuit.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "796f4c21d1b84f21aabc8690585f64f6",
+      "source_id": "fetching",
+      "target_id": "fetch",
+      "score": 0.983922,
+      "reason": "design_b_judge: Fetching is the gerund form of the fetch step in the instruction cycle, denoting the same operation.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "e992b131e405478babfe2cc90ae813d3",
+      "source_id": "application software",
+      "target_id": "application program",
+      "score": 0.983282,
+      "reason": "design_b_judge: Application software and application program are synonymous terms for the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "eb518cf754804bf387dc86fa03647287",
+      "source_id": "star topology",
+      "target_id": "star network",
+      "score": 0.982998,
+      "reason": "design_b_judge: Star topology and star network refer to the same network arrangement concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "3107748d49f84d40ac4a02553a7f494e",
+      "source_id": "star",
+      "target_id": "star network",
+      "score": 0.982488,
+      "reason": "design_b_judge: A 'star' topology is the same concept as a 'star network' topology, just a shortened form.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "23c6c6953d574a70b8aa8eebd6ba5aa7",
+      "source_id": "fairchild",
+      "target_id": "fairchild semiconductor",
+      "score": 0.982132,
+      "reason": "design_b_judge: 'Fairchild' is an abbreviation for 'Fairchild Semiconductor' in the same context.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "3c2a59cdd783401d82da2657e2d1455b",
+      "source_id": "regularization",
+      "target_id": "regularisation",
+      "score": 0.981741,
+      "reason": "design_b_judge: 'regularisation' is the British spelling variant of 'regularization', same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "248a9d442cd04fb6931e69899907e183",
+      "source_id": "electromechanical relay",
+      "target_id": "electro-mechanical relay",
+      "score": 0.980854,
+      "reason": "design_b_judge: 'electromechanical relay' and 'electro-mechanical relay' are spelling/hyphenation variants of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "7841ae75d8b9489493c69562bdc07446",
+      "source_id": "mean-squared error",
+      "target_id": "mean squared error",
+      "score": 0.980805,
+      "reason": "design_b_judge: 'mean-squared error' and 'mean squared error' are hyphenation variants of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "da16fe79f4be42798fd531c08c66d0da",
+      "source_id": "de morgan's law",
+      "target_id": "de morgan's theorem",
+      "score": 0.980764,
+      "reason": "design_b_judge: De Morgan's law and De Morgan's theorem refer to the same logical principle.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "e51e8aae838f48118ada3ab1a5bd8902",
+      "source_id": "primary memory",
+      "target_id": "main memory",
+      "score": 0.979919,
+      "reason": "design_b_judge: Primary memory and main memory are synonymous terms for the same computer memory concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "d244cdec59024eb3b2c81bd2bf453f25",
+      "source_id": "punched card",
+      "target_id": "punch card",
+      "score": 0.979347,
+      "reason": "design_b_judge: Punched card and punch card are spelling variants of the same storage medium.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "2b2b7647955e4e27bc2e5579abf28126",
+      "source_id": "regression analysis",
+      "target_id": "regression",
+      "score": 0.978454,
+      "reason": "design_b_judge: Regression analysis and regression refer to the same statistical concept, with 'analysis' being a common synonym.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "5863a87739ac450e9acfd51b8f16556e",
+      "source_id": "iec 617-12",
+      "target_id": "iec 60617-12",
+      "score": 0.978079,
+      "reason": "design_b_judge: IEC 617-12 and IEC 60617-12 refer to the same standard (renumbered), so they are equivalent.",
+      "self_loops_dropped": [
+        [
+          "iec 617-12",
+          "has_successor",
+          "iec 60617-12"
+        ]
+      ],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "a5be81f0cc24433385c922c149804f22",
+      "source_id": "one bit flip",
+      "target_id": "one-bit error",
+      "score": 0.97773,
+      "reason": "design_b_judge: One bit flip and one-bit error describe the same single-bit error condition.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "dc4c402640954ba4bd4f6e467926b6e7",
+      "source_id": "transmission control protocol (tcp)",
+      "target_id": "tcp",
+      "score": 0.976711,
+      "reason": "design_b_judge: TCP is the standard abbreviation for Transmission Control Protocol, so they denote the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "e890cee81bc345a18574cbddaddd54fd",
+      "source_id": "[8,4] hamming code",
+      "target_id": "[8,4] code",
+      "score": 0.976376,
+      "reason": "design_b_judge: The [8,4] Hamming code and the [8,4] code refer to the same extended Hamming code construction.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "3f78024dc7b342098c62920b01373c3f",
+      "source_id": "low-level programming language",
+      "target_id": "low-level language",
+      "score": 0.97622,
+      "reason": "design_b_judge: Low-level programming language and low-level language are the same concept with a minor wording variation.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "23c6e2c5a7c74e078610eb7562a27daf",
+      "source_id": "7400 family",
+      "target_id": "ttl 7400 series",
+      "score": 0.975875,
+      "reason": "design_b_judge: '7400 family' and 'TTL 7400 series' refer to the same Texas Instruments logic family.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "21ba620b0c184e10b42c0ec1a8b02129",
+      "source_id": "single-bit error",
+      "target_id": "single error",
+      "score": 0.975463,
+      "reason": "design_b_judge: Single-bit error and single error are synonymous in the context of error detection and correction.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "bdfb38b6ded148178fb5e6753b6eee7a",
+      "source_id": "multiple processor",
+      "target_id": "multiple cpu",
+      "score": 0.974903,
+      "reason": "design_b_judge: Multiple processor and multiple CPU are synonymous terms for multiple processing units.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "1d8543c961d049d8bc85284ffb630929",
+      "source_id": "primary processor",
+      "target_id": "main processor",
+      "score": 0.973855,
+      "reason": "design_b_judge: Both terms are listed as synonyms for the CPU in the same sentence.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "9ac95e5a4988486caebe6e4a9e35dc2a",
+      "source_id": "transpiler",
+      "target_id": "transcompiler",
+      "score": 0.973339,
+      "reason": "design_b_judge: The source sentence explicitly states transpiler and transcompiler are alternative terms for the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "f5707e3c05574fb3b0a1cf3a18e8548e",
+      "source_id": "hebbian theory",
+      "target_id": "hebbian learning",
+      "score": 0.973113,
+      "reason": "design_b_judge: Hebbian theory and Hebbian learning refer to the same underlying concept of Hebb's neural plasticity hypothesis.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "49a47c85c5464cc19901adfe4c316b71",
+      "source_id": "odd numbered bit-error",
+      "target_id": "odd number of bit error",
+      "score": 0.970957,
+      "reason": "design_b_judge: Both phrases refer to an error involving an odd number of flipped bits, just with slightly different wording.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "d8ff685602d3426982a99ef427d2f3f7",
+      "source_id": "gans",
+      "target_id": "gan",
+      "score": 0.970257,
+      "reason": "design_b_judge: GANs is simply the plural abbreviation of GAN, denoting the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "4835ecefefb54fa09bef6eee3093f9d3",
+      "source_id": "hierarchical model",
+      "target_id": "hierarchical database model",
+      "score": 0.969251,
+      "reason": "design_b_judge: 'hierarchical model' and 'hierarchical database model' refer to the same data model concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "892d3eea06474c5e9d42ea7eab3ed9bb",
+      "source_id": "multiple machine",
+      "target_id": "multiple computer",
+      "score": 0.966772,
+      "reason": "design_b_judge: Multiple machine and multiple computer are synonymous terms for multiple computing devices.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "11645879e7004a22847b2061cea42939",
+      "source_id": "nosql dbms",
+      "target_id": "nosql database",
+      "score": 0.966511,
+      "reason": "design_b_judge: NoSQL DBMS and NoSQL database are spelling variants referring to the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "ee245f3ac947445ab66b04ac7e506b3b",
+      "source_id": "higher-level language",
+      "target_id": "high-level language",
+      "score": 0.96645,
+      "reason": "design_b_judge: Higher-level language and high-level language are essentially the same concept with a minor stylistic variation.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "aec1df440f124a45a53db6fd6d8ab0cc",
+      "source_id": "assembly",
+      "target_id": "assembly language",
+      "score": 0.965578,
+      "reason": "design_b_judge: \"assembly\" in sentence_a is shorthand for \"assembly language\" in sentence_b, referring to the same low-level language.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "9a12cc01a6884ad1bd5755b907250bc8",
+      "source_id": "hard problem",
+      "target_id": "difficult problem",
+      "score": 0.965411,
+      "reason": "design_b_judge: \"hard problem\" and \"difficult problem\" are synonymous phrases used in the same computational context.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "988a7b1895c642feb0949c1be18af9eb",
+      "source_id": "wifi",
+      "target_id": "wi-fi protocol",
+      "score": 0.964388,
+      "reason": "design_b_judge: WiFi and Wi-Fi protocol refer to the same IEEE 802.11 wireless networking standard.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "a3d10cb293f949a8bc923bc4110e32de",
+      "source_id": "decoding",
+      "target_id": "decode",
+      "score": 0.962619,
+      "reason": "design_b_judge: Decoding is the noun form of the process, and decode is the verb form of the same instruction-cycle step.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "21139f8c71074c62b9a4e41951c8bd9a",
+      "source_id": "double error",
+      "target_id": "double-bit error",
+      "score": 0.961895,
+      "reason": "design_b_judge: Double error and double-bit error refer to the same error type in coding theory contexts.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "4f35f4b276d443ed8c80320d2e816d37",
+      "source_id": "media access control (mac) address",
+      "target_id": "mac address",
+      "score": 0.961273,
+      "reason": "design_b_judge: 'Media Access Control (MAC) address' is the full form of 'MAC address'.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "a9485b1992534986b9a8738951ea55bd",
+      "source_id": "[8,4] extended hamming code",
+      "target_id": "[8,4] code",
+      "score": 0.959126,
+      "reason": "design_b_judge: The [8,4] extended Hamming code is the specific named form of the [8,4] code, referring to the same code.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "2a87bbebea414a1fb87987f5d3592d7a",
+      "source_id": "hard disk drive",
+      "target_id": "hard disk",
+      "score": 0.954394,
+      "reason": "design_b_judge: Hard disk drive and hard disk are commonly used interchangeably for the same storage device.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "b49596389f414f2498ab2d4b5214da52",
+      "source_id": "sp95 sram chip",
+      "target_id": "sp95",
+      "score": 0.954307,
+      "reason": "design_b_judge: SP95 is the shorthand name for the SP95 SRAM chip; same entity.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "86d5ed787cc9491cac33acac91d503f4",
+      "source_id": "clock speed",
+      "target_id": "clock rate",
+      "score": 0.953046,
+      "reason": "design_b_judge: Clock speed and clock rate are synonymous terms for the same processor frequency concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "b6653f57e79b449e904ee53755a4997d",
+      "source_id": "teletype",
+      "target_id": "teleprinter",
+      "score": 0.950878,
+      "reason": "design_b_judge: Teletype and teleprinter are synonymous terms for the same electromechanical device.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "985c855b4d084cb3b2023bdf2f457af6",
+      "source_id": "phone line",
+      "target_id": "telephone line",
+      "score": 0.950786,
+      "reason": "design_b_judge: 'Phone line' is a common shorthand for 'telephone line', referring to the same communication medium.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "ed696acd96fd4c3b99d7a98de50a6ce3",
+      "source_id": "contiguous memory word",
+      "target_id": "contiguous memory location",
+      "score": 0.947779,
+      "reason": "design_b_judge: Contiguous memory word and contiguous memory location are synonymous terms for adjacent memory units.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "0cefa094eda94c2784f1df1257b7ff84",
+      "source_id": "deep network",
+      "target_id": "deep neural network",
+      "score": 0.945006,
+      "reason": "design_b_judge: A deep network is a general term that includes deep neural networks, but the terms are used interchangeably in these contexts.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "026bbc795ecb42849b390b3346fe2a3c",
+      "source_id": "nand logical operation",
+      "target_id": "nand gate",
+      "score": 0.944461,
+      "reason": "design_b_judge: NAND logical operation and NAND gate refer to the same fundamental concept in logic.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "f9aca58151554da891fe9781ed78583f",
+      "source_id": "von neumann stored-program machine",
+      "target_id": "von neumann architecture",
+      "score": 0.942629,
+      "reason": "design_b_judge: Von Neumann stored-program machine and von Neumann architecture refer to the same computer design concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "4a273e7f2fac42689f3f01fad17a8972",
+      "source_id": "execution",
+      "target_id": "execute",
+      "score": 0.9426,
+      "reason": "design_b_judge: One is a noun (the act/process) and the other a verb form, but both denote the same underlying concept of executing instructions.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "7e4613e3f7844afd93cd93541a3d5481",
+      "source_id": "mos transistor",
+      "target_id": "mosfet",
+      "score": 0.939005,
+      "reason": "design_b_judge: MOS transistor and MOSFET refer to the same metal-oxide-semiconductor field-effect transistor concept.",
+      "self_loops_dropped": [
+        [
+          "mosfet",
+          "enabled_use_of",
+          "mos transistor"
+        ]
+      ],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "2f93b583a3da4b1d916ac4925189fdcb",
+      "source_id": "artificial intelligence",
+      "target_id": "ai",
+      "score": 0.93683,
+      "reason": "design_b_judge: 'AI' is the standard abbreviation for 'artificial intelligence'.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "1dc82a06f7e049838c38e644bcee885d",
+      "source_id": "processing power",
+      "target_id": "processing performance",
+      "score": 0.936404,
+      "reason": "design_b_judge: Processing power and processing performance are synonymous descriptions of computing capability.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "f4cec071c37949e2bc1599f854220cd1",
+      "source_id": "system/360",
+      "target_id": "ibm system/360",
+      "score": 0.936373,
+      "reason": "design_b_judge: System/360 is the abbreviated form of IBM System/360, the same computer system.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "1a94360e44f446ecb487b66b1081131d",
+      "source_id": "line-of-sight propagation",
+      "target_id": "line-of-sight",
+      "score": 0.935776,
+      "reason": "design_b_judge: Line-of-sight is the abbreviated form of line-of-sight propagation, referring to the same concept in the same sentence.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "39b0abbe39ae46f494ef7b7891d66635",
+      "source_id": "hash map",
+      "target_id": "hash table",
+      "score": 0.93501,
+      "reason": "design_b_judge: Hash map is explicitly stated as another name for hash table, making them synonyms.",
+      "self_loops_dropped": [
+        [
+          "hash table",
+          "also_known_as",
+          "hash map"
+        ]
+      ],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "1d10eda31ad046c794bee84ad3ed5a48",
+      "source_id": "recurrent neural network",
+      "target_id": "recurrent network",
+      "score": 0.931649,
+      "reason": "design_b_judge: Both terms refer to the same type of neural network with recurrent connections; 'recurrent network' is a shortened form of 'recurrent neural network'.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "d3f0289b960e4b7a97b372ef658a33a0",
+      "source_id": "attention",
+      "target_id": "attention mechanism",
+      "score": 0.930006,
+      "reason": "design_b_judge: Attention and attention mechanism refer to the same underlying concept in neural networks.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "09fba6c68d83474d8a7b27646e680b18",
+      "source_id": "perceptrons",
+      "target_id": "perceptron",
+      "score": 0.924454,
+      "reason": "design_b_judge: Perceptrons is the plural form of perceptron, referring to the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "b983e16621e54a1bae96de91887d4c28",
+      "source_id": "four-bit repetition code",
+      "target_id": "(4,1) repetition",
+      "score": 0.922778,
+      "reason": "design_b_judge: Both terms refer to the same (4,1) repetition code where each bit is repeated four times.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "b8a82af41eb94dc480fd54af7ae990ba",
+      "source_id": "copper cabling",
+      "target_id": "copper cable",
+      "score": 0.921683,
+      "reason": "design_b_judge: Copper cabling and copper cable are spelling variants referring to the same physical medium.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "2685c5df872940dbbcb4da03d8cb553b",
+      "source_id": "relational/sql model",
+      "target_id": "relational approach",
+      "score": 0.918881,
+      "reason": "design_b_judge: Relational/SQL model and relational approach refer to the same relational data model concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "d53a4fd647e84d26b934796feed14171",
+      "source_id": "high-impedance (z)",
+      "target_id": "high impedance",
+      "score": 0.918761,
+      "reason": "design_b_judge: High-impedance (Z) and high impedance are the same concept with notation variant.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "5f8d48d443ed4eb9810478df1956e1f8",
+      "source_id": "multiplexed information and computing service",
+      "target_id": "multics",
+      "score": 0.911808,
+      "reason": "design_b_judge: The full form 'Multiplexed Information and Computing Service' is the expansion of the abbreviation 'Multics'.",
+      "self_loops_dropped": [
+        [
+          "multics",
+          "stands_for",
+          "multiplexed information and computing service"
+        ]
+      ],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "e008c2c3f12b417b91447742665a958a",
+      "source_id": "(3,1) repetition",
+      "target_id": "triple repetition code",
+      "score": 0.900047,
+      "reason": "design_b_judge: (3,1) repetition and triple repetition code refer to the same coding scheme.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "038e050ea46044c4beea05280c711052",
+      "source_id": "united states air force",
+      "target_id": "air force",
+      "score": 0.898501,
+      "reason": "design_b_judge: United States Air Force and Air Force refer to the same military branch, with the latter being a shortened form.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "feb45fbb4fd948dc9fcf7557e5838879",
+      "source_id": "power line",
+      "target_id": "power cabling",
+      "score": 0.89825,
+      "reason": "design_b_judge: \"power line\" and \"power cabling\" refer to the same physical medium used for power line communication.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "1c2094baafdd4123bd8b9981e90af444",
+      "source_id": "assembly code",
+      "target_id": "assembly language",
+      "score": 0.897497,
+      "reason": "design_b_judge: \"assembly code\" and \"assembly language\" refer to the same low-level programming representation.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "946a4d36ba454b138181a160849d106c",
+      "source_id": "primary storage",
+      "target_id": "main memory",
+      "score": 0.891394,
+      "reason": "design_b_judge: Primary storage and main memory are synonymous terms for the same computer memory concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "9c8681f5d92f460c91de32760a32cf67",
+      "source_id": "computer memory system",
+      "target_id": "memory system",
+      "score": 0.890772,
+      "reason": "design_b_judge: Computer memory system and memory system are essentially the same concept, with 'computer' being a contextual qualifier.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "977de6c3e139456a8a04a4727bc75876",
+      "source_id": "odd number of bit error",
+      "target_id": "odd number of bit change",
+      "score": 0.886305,
+      "reason": "design_b_judge: Both phrases describe the same condition of an odd number of bits being changed in transmission, used identically in the same sentence.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "16e65a3484d54e21a952628623b8485b",
+      "source_id": "graphics processing unit",
+      "target_id": "gpu",
+      "score": 0.884762,
+      "reason": "design_b_judge: GPU is the standard abbreviation for graphics processing unit, so they refer to the same concept.",
+      "self_loops_dropped": [
+        [
+          "graphics processing unit",
+          "abbreviated_as",
+          "gpu"
+        ]
+      ],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "92ad4a6b5d9b4250ae2d8e2b0eb864e5",
+      "source_id": "deepmind",
+      "target_id": "google deepmind",
+      "score": 0.884669,
+      "reason": "design_b_judge: DeepMind and Google DeepMind refer to the same organization, with the latter being the current name after acquisition; they are equivalent in context.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "001d996014a848789d8a427b97ccf234",
+      "source_id": "domain name service",
+      "target_id": "domain name system (dns)",
+      "score": 0.883907,
+      "reason": "design_b_judge: Domain Name Service and Domain Name System (DNS) are the same naming system, with 'Service' being a common variant of the acronym's expansion.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "50f11cbabaed4f2d9b477ce1d71d5fa2",
+      "source_id": "hard disk",
+      "target_id": "hard drive",
+      "score": 0.882819,
+      "reason": "design_b_judge: Hard disk and hard drive are synonymous terms for the same storage device.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "fbf1dc45f7354d57b4c59ecd8ef6e176",
+      "source_id": "[7,4,3] code",
+      "target_id": "[7,4] hamming code",
+      "score": 0.878466,
+      "reason": "design_b_judge: [7,4,3] code and [7,4] Hamming code refer to the same Hamming code with different notation including distance.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "01b7d96bc1174e7d8e84ed962bb59e78",
+      "source_id": "two-of-five code",
+      "target_id": "two-out-of-five code",
+      "score": 0.868516,
+      "reason": "design_b_judge: 'two-of-five code' and 'two-out-of-five code' are spelling variants of the same encoding scheme.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "f66fd3abab9c4626932a435ef65b3390",
+      "source_id": "or function",
+      "target_id": "or",
+      "score": 0.856024,
+      "reason": "design_b_judge: \"OR function\" and \"OR\" both refer to the logical OR operation, with the latter being the abbreviated form.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "65d297ac12fe46f39ff4a632224d9161",
+      "source_id": "microcode",
+      "target_id": "microprogram",
+      "score": 0.853335,
+      "reason": "design_b_judge: The sentence explicitly states microprogram is often called microcode, making them synonyms.",
+      "self_loops_dropped": [
+        [
+          "microprogram",
+          "also_known_as",
+          "microcode"
+        ]
+      ],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "8307ce3a60ec40c58ff3a980376017aa",
+      "source_id": "postgresql",
+      "target_id": "postgres",
+      "score": 0.852614,
+      "reason": "design_b_judge: The sentence states Postgres is now known as PostgreSQL, indicating they are the same database system.",
+      "self_loops_dropped": [
+        [
+          "postgres",
+          "renamed_to",
+          "postgresql"
+        ]
+      ],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "d3b22a68b70b4b548dd7f5c2db9c78b2",
+      "source_id": "over-training",
+      "target_id": "overfitting",
+      "score": 0.838844,
+      "reason": "design_b_judge: Over-training is a synonym for overfitting, referring to the same phenomenon in machine learning.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "9c2164258f024196b54c7dbe312099dd",
+      "source_id": "database management system",
+      "target_id": "dbms",
+      "score": 0.82706,
+      "reason": "design_b_judge: DBMS is the standard abbreviation for database management system, used identically in the same sentence.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "e3480701c7da454a8a61165f37d792ae",
+      "source_id": "conceptual view",
+      "target_id": "conceptual level",
+      "score": 0.811232,
+      "reason": "design_b_judge: 'Conceptual view' and 'conceptual level' both refer to the same level of abstraction in database architecture.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "0dcf697ac6df475293deb5833856de4c",
+      "source_id": "ordinary least squares",
+      "target_id": "method of least squares",
+      "score": 0.782046,
+      "reason": "design_b_judge: Ordinary least squares is a specific form of the method of least squares, but the terms are used interchangeably for the same technique in these contexts.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "af1d43d236ca467aad1a27eaa5e734c8",
+      "source_id": "external level",
+      "target_id": "external view",
+      "score": 0.759186,
+      "reason": "design_b_judge: External level and external view both refer to the same user-facing schema level in database architecture.",
+      "self_loops_dropped": [
+        [
+          "external level",
+          "has",
+          "external view"
+        ]
+      ],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "6697d9ed466241459f47f796595ea018",
+      "source_id": "switching circuit",
+      "target_id": "electrical switching circuit",
+      "score": 0.754811,
+      "reason": "design_b_judge: Both terms refer to the same concept of a circuit performing switching, with 'electrical' being a descriptive qualifier rather than a distinct concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "2166aa9884b54aada7257110652d28fe",
+      "source_id": "hyperparameter tuning",
+      "target_id": "hyperparameter optimisation",
+      "score": 0.750607,
+      "reason": "design_b_judge: Hyperparameter tuning and hyperparameter optimisation are spelling variants of the same process, as confirmed by the source sentence.",
+      "self_loops_dropped": [
+        [
+          "hyperparameter tuning",
+          "also_known_as",
+          "hyperparameter optimisation"
+        ]
+      ],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "f11cbd2acb974bd28d8b45dd0abfecfb",
+      "source_id": "training set",
+      "target_id": "training data",
+      "score": 0.734462,
+      "reason": "design_b_judge: Training set and training data both refer to the data used to train a model, used interchangeably in these contexts.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "3319f854e1d44a8ab2cb86206239c60b",
+      "source_id": "silicon-gate mos technology",
+      "target_id": "silicon-gate mos ic technology",
+      "score": 0.726132,
+      "reason": "design_b_judge: Both terms refer to the same silicon-gate MOS technology, with 'IC' being an implicit part of MOS technology in context.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "31c89349ba42437eb5038915a4df5117",
+      "source_id": "searching",
+      "target_id": "search",
+      "score": 0.725057,
+      "reason": "design_b_judge: Searching and search are the same concept, differing only in verb/noun form.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "341ef1b37cc8419b87492933d6542477",
+      "source_id": "sec-ded",
+      "target_id": "secded",
+      "score": 0.701832,
+      "reason": "design_b_judge: SEC-DED and SECDED are spelling variants of the same abbreviation for single error correction, double error detection.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "eb35a399e1a24d13876767094f1f14ec",
+      "source_id": "wlan",
+      "target_id": "wireless lan",
+      "score": 0.69293,
+      "reason": "design_b_judge: WLAN is the standard abbreviation for wireless LAN, and both sentences use them interchangeably as synonyms.",
+      "self_loops_dropped": [
+        [
+          "wireless lan",
+          "also_known_as",
+          "wlan"
+        ]
+      ],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "ff1c683ec7da4c91b10fe7dc382d8c12",
+      "source_id": "clock pulse frequency",
+      "target_id": "clock rate",
+      "score": 0.679156,
+      "reason": "design_b_judge: Clock pulse frequency and clock rate both refer to the same CPU clock speed concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "6d5e855133eb48d5b53dd4fe264aeef3",
+      "source_id": "healthcare",
+      "target_id": "health care",
+      "score": 0.668826,
+      "reason": "design_b_judge: Healthcare and health care are spelling variants of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "b3087e3312cd41c089afde1cf5a5b5e3",
+      "source_id": "queueing delay",
+      "target_id": "queuing delay",
+      "score": 0.661033,
+      "reason": "design_b_judge: Queueing delay and queuing delay are spelling variants of the same concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    },
+    {
+      "merge_id": "2427e3bd0ba5484bbd225cddbb77038e",
+      "source_id": "nor logical operation",
+      "target_id": "nor",
+      "score": 0.652175,
+      "reason": "design_b_judge: NOR logical operation and NOR refer to the same logic gate concept.",
+      "self_loops_dropped": [],
+      "conflicts_detected": [],
+      "persisted_active_in_sqlite": true
+    }
+  ]
+}

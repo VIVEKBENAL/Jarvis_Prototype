@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import shutil
+import tempfile
 from collections import deque
 from dataclasses import asdict
 from pathlib import Path
@@ -33,6 +34,7 @@ from jarvis.models import MergeProposal
 
 DEFAULT_SOURCE_DB = Path("data/corpus.db")
 DEFAULT_WORK_DB = Path("data/corpus_stage1_copy.db")
+DEFAULT_BACKUP_DB = Path("data/corpus_stage1_copy.backup.db")
 DEFAULT_CORPUS_DIR = Path("data/corpus")
 DEFAULT_CANDIDATES_CACHE = Path("data/stage1_candidates.json")
 DEFAULT_JUDGE_CACHE = Path("data/stage1_judge_cache.json")
@@ -530,17 +532,97 @@ def parse_index_selection(spec: str, total: int) -> list[int]:
     return indices
 
 
+def verify_work_db_unmerge_reversible(
+    work_db: Path,
+    *,
+    expected_original_nodes: int,
+    expected_original_edges: int,
+    expected_original_components: int,
+) -> dict[str, Any]:
+    """Copy the merged DB to a temp directory, test single + full unmerge after reload, and verify exact restoration."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_db = Path(tmp_dir) / "unmerge_verify.db"
+        shutil.copy2(work_db, tmp_db)
+
+        reloaded = KnowledgeGraph.load(tmp_db)
+        active_recs = [rec for rec in reloaded.merge_history if not rec.reverted]
+        if not active_recs:
+            return {
+                "verified": True,
+                "active_merges_tested": 0,
+                "single_unmerge_id": None,
+                "restored_node_count": len(reloaded.nodes),
+                "restored_edge_count": len(reloaded.edges),
+                "restored_connected_components": _count_connected_components(reloaded),
+                "matches_original_counts": (
+                    len(reloaded.nodes) == expected_original_nodes
+                    and len(reloaded.edges) == expected_original_edges
+                    and _count_connected_components(reloaded) == expected_original_components
+                ),
+            }
+
+        # Verify single latest-merge undo + SQLite save/reload
+        last_rec = active_recs[-1]
+        reloaded.unmerge(last_rec.merge_id)
+        reloaded.save(tmp_db)
+        reloaded_after_one = KnowledgeGraph.load(tmp_db)
+        one_reverted = any(
+            rec.merge_id == last_rec.merge_id and rec.reverted
+            for rec in reloaded_after_one.merge_history
+        )
+        nodes_after_one = len(reloaded_after_one.nodes)
+
+        # Verify reverting all remaining active merges in reverse order + reload restores exact original graph
+        reverted_ids = unmerge_stage1("all", work_db=tmp_db)
+        restored = KnowledgeGraph.load(tmp_db)
+        restored_nodes = len(restored.nodes)
+        restored_edges = len(restored.edges)
+        restored_comps = _count_connected_components(restored)
+        remaining_active = sum(1 for rec in restored.merge_history if not rec.reverted)
+
+    matches = (
+        one_reverted
+        and remaining_active == 0
+        and restored_nodes == expected_original_nodes
+        and restored_edges == expected_original_edges
+        and restored_comps == expected_original_components
+    )
+    return {
+        "verified": matches,
+        "active_merges_tested": len(active_recs),
+        "single_unmerge_id": last_rec.merge_id,
+        "single_unmerge_reverted_after_reload": one_reverted,
+        "nodes_after_single_unmerge": nodes_after_one,
+        "full_unmerge_count": 1 + len(reverted_ids),
+        "remaining_active_merges": remaining_active,
+        "restored_node_count": restored_nodes,
+        "restored_edge_count": restored_edges,
+        "restored_connected_components": restored_comps,
+        "matches_original_counts": matches,
+    }
+
+
 def apply_approved_stage1_merges(
     selection: str,
     *,
     work_db: Path = DEFAULT_WORK_DB,
+    backup_db: Path | None = None,
     proposals_cache_path: Path = DEFAULT_PROPOSALS_CACHE,
     proposals_report_path: Path = DEFAULT_PROPOSALS_REPORT,
     applied_report_path: Path = DEFAULT_APPLIED_REPORT,
+    review_provenance: str | None = None,
+    csv_summary: dict[str, Any] | None = None,
+    verify_unmerge: bool = True,
 ) -> dict[str, Any]:
-    """Apply ONLY user-approved merge proposals onto the working copy DB and persist reversibly."""
+    """Apply ONLY approved merge proposals onto the working copy DB and persist reversibly."""
     if not work_db.is_file():
         raise FileNotFoundError(f"Working copy DB not found: {work_db}")
+    if backup_db is not None:
+        if backup_db.resolve() == work_db.resolve():
+            raise ValueError("backup_db must differ from work_db")
+        backup_db.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(work_db, backup_db)
+
     src_json = proposals_cache_path if proposals_cache_path.is_file() else proposals_report_path
     if not src_json.is_file():
         raise FileNotFoundError(
@@ -554,10 +636,27 @@ def apply_approved_stage1_merges(
     chosen_proposals = [all_proposals[i] for i in chosen_indices]
 
     jarvis = Jarvis(db_path=work_db, auto_merge=False)
+    records = []
+    skipped_overlapping: list[dict[str, Any]] = []
     try:
         before_stats = jarvis.stats()
         before_comps = _count_connected_components(jarvis.graph)
-        records = jarvis.apply_approved_merges(chosen_proposals, drop_self_loops=True)
+        for idx, prop in zip(chosen_indices, chosen_proposals):
+            if prop.source_id not in jarvis.graph.nodes or prop.target_id not in jarvis.graph.nodes:
+                skipped_overlapping.append(
+                    {
+                        "index": idx,
+                        "source_id": prop.source_id,
+                        "target_id": prop.target_id,
+                        "source_label": prop.source_label,
+                        "target_label": prop.target_label,
+                        "reason": "endpoint_already_merged_by_earlier_approved_pair",
+                    }
+                )
+                continue
+            if prop.source_id == prop.target_id:
+                continue
+            records.extend(jarvis.apply_approved_merges([prop], drop_self_loops=True))
         jarvis.flush(incremental=True)
         after_stats = jarvis.stats()
         after_comps = _count_connected_components(jarvis.graph)
@@ -580,16 +679,27 @@ def apply_approved_stage1_merges(
         }
         for rec in records
     ]
-    skipped_overlapping = len(chosen_proposals) - len(records)
+
+    unmerge_check: dict[str, Any] | None = None
+    if verify_unmerge:
+        unmerge_check = verify_work_db_unmerge_reversible(
+            work_db,
+            expected_original_nodes=int(before_stats["node_count"]),
+            expected_original_edges=int(before_stats["edge_count"]),
+            expected_original_components=before_comps,
+        )
 
     report = {
         "stage": "Stage 1 Approved Merges Applied (reversible via jarvis.unmerge)",
         "auto_merge": False,
+        "review_provenance": review_provenance or "manual",
+        "csv_decision_summary": csv_summary,
         "approved_selection": selection,
         "approved_indices": chosen_indices,
         "requested_count": len(chosen_proposals),
         "applied_count": len(records),
-        "skipped_overlapping_count": skipped_overlapping,
+        "skipped_overlapping_count": len(skipped_overlapping),
+        "skipped_overlapping": skipped_overlapping,
         "graph_before": {
             "node_count": before_stats["node_count"],
             "edge_count": before_stats["edge_count"],
@@ -600,6 +710,7 @@ def apply_approved_stage1_merges(
             "edge_count": after_stats["edge_count"],
             "connected_components": after_comps,
         },
+        "unmerge_verification": unmerge_check,
         "applied_merges": applied_entries,
     }
     applied_report_path.parent.mkdir(parents=True, exist_ok=True)
@@ -611,32 +722,51 @@ def apply_approved_review_csv(
     review_csv_path: Path = DEFAULT_REVIEW_CSV,
     *,
     work_db: Path = DEFAULT_WORK_DB,
+    backup_db: Path | None = None,
     proposals_cache_path: Path = DEFAULT_PROPOSALS_CACHE,
     proposals_report_path: Path = DEFAULT_PROPOSALS_REPORT,
     applied_report_path: Path = DEFAULT_APPLIED_REPORT,
+    review_provenance: str | None = None,
+    verify_unmerge: bool = True,
 ) -> dict[str, Any]:
-    """Read approve/reject marks from the review CSV and apply ONLY approved merges reversibly."""
+    """Read approve/reject marks from the review CSV (UTF-8 or UTF-8 BOM) and apply ONLY approved merges reversibly."""
     if not review_csv_path.is_file():
         raise FileNotFoundError(f"Review CSV not found: {review_csv_path}")
-    approved: list[str] = []
-    with review_csv_path.open("r", encoding="utf-8", newline="") as fh:
+    approved_indices: list[int] = []
+    rejected_count = 0
+    blank_count = 0
+    total_rows = 0
+    with review_csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
         for row in csv.DictReader(fh):
+            total_rows += 1
             dec = (row.get("decision") or "").strip().lower()
             if dec in {"approve", "approved", "yes", "y", "true", "1"}:
-                approved.append(str(int(row["index"])))
-            elif dec in {"", "reject", "rejected", "no", "n", "false", "0"}:
-                continue
+                approved_indices.append(int(row["index"]))
+            elif dec in {"reject", "rejected", "no", "n", "false", "0"}:
+                rejected_count += 1
+            elif dec == "":
+                blank_count += 1
             else:
                 raise ValueError(
                     f"Unsupported decision {dec!r} in {review_csv_path}; expected approve/reject or blank"
                 )
-    selection = ",".join(approved) if approved else "none"
+    approved_indices.sort()
+    selection = ",".join(str(i) for i in approved_indices) if approved_indices else "none"
     return apply_approved_stage1_merges(
         selection,
         work_db=work_db,
+        backup_db=backup_db,
         proposals_cache_path=proposals_cache_path,
         proposals_report_path=proposals_report_path,
         applied_report_path=applied_report_path,
+        review_provenance=review_provenance,
+        csv_summary={
+            "total_rows": total_rows,
+            "approved_rows": len(approved_indices),
+            "rejected_rows": rejected_count,
+            "blank_rows": blank_count,
+        },
+        verify_unmerge=verify_unmerge,
     )
 
 
@@ -700,23 +830,35 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--source-db", type=Path, default=DEFAULT_SOURCE_DB)
     parser.add_argument("--work-db", type=Path, default=DEFAULT_WORK_DB)
+    parser.add_argument("--backup-db", type=Path, default=DEFAULT_BACKUP_DB)
     parser.add_argument("--corpus-dir", type=Path, default=DEFAULT_CORPUS_DIR)
     parser.add_argument("--stage1-threshold", type=float, default=DEFAULT_DESIGN_B_STAGE1_THRESHOLD)
     parser.add_argument("--stage2-threshold", type=float, default=0.65)
     parser.add_argument("--batch-size", type=int, default=10)
     parser.add_argument("--max-batches", type=int, default=None)
     parser.add_argument("--max-spend-inr", type=float, default=50.0)
+    parser.add_argument("--provenance", type=str, default=None)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_arg_parser().parse_args(list(argv) if argv is not None else None)
     if args.apply is not None:
-        report = apply_approved_stage1_merges(args.apply, work_db=args.work_db)
+        report = apply_approved_stage1_merges(
+            args.apply,
+            work_db=args.work_db,
+            backup_db=args.backup_db,
+            review_provenance=args.provenance,
+        )
         print(json.dumps(report, indent=2))
         return 0
     if args.apply_csv is not None:
-        report = apply_approved_review_csv(args.apply_csv, work_db=args.work_db)
+        report = apply_approved_review_csv(
+            args.apply_csv,
+            work_db=args.work_db,
+            backup_db=args.backup_db,
+            review_provenance=args.provenance,
+        )
         print(json.dumps(report, indent=2))
         return 0
     if args.unmerge is not None:

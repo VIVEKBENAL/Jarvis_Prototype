@@ -505,22 +505,31 @@ def test_review_csv_orders_lowest_confidence_first_and_applies_marks(tmp_path: P
     )
     rows[0]["decision"] = "reject"
     rows[1]["decision"] = "approve"
-    with review_csv.open("w", encoding="utf-8", newline="") as fh:
+    with review_csv.open("w", encoding="utf-8-sig", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
 
+    backup_db = tmp_path / "apply_csv.backup.db"
     applied = apply_approved_review_csv(
         review_csv,
         work_db=work_db,
+        backup_db=backup_db,
         proposals_cache_path=proposals_cache,
         applied_report_path=tmp_path / "applied_csv.json",
+        review_provenance="AI assistant (Claude), not hand-reviewed",
+        verify_unmerge=True,
     )
+    assert backup_db.is_file()
     assert applied["applied_count"] == 1
+    assert applied["review_provenance"] == "AI assistant (Claude), not hand-reviewed"
+    assert applied["unmerge_verification"]["verified"] is True
+    assert applied["unmerge_verification"]["restored_node_count"] == 6
     reloaded = KnowledgeGraph.load(work_db)
     assert "high b" in reloaded.nodes
     assert "high a" not in reloaded.nodes
     assert "low a" in reloaded.nodes and "low b" in reloaded.nodes
+    assert len(KnowledgeGraph.load(backup_db).nodes) == 6
 
 
 def test_http_402_mid_run_preserves_completed_batches_cleanly(tmp_path: Path) -> None:
