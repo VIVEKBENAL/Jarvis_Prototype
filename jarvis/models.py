@@ -1,16 +1,48 @@
-"""Core data structures and normalization helpers for JARVIS."""
+"""Core data structures, UTC time helpers, and normalization helpers for JARVIS."""
 
 from __future__ import annotations
 
 import re
-import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any
 
 
 _WHITESPACE_RE = re.compile(r"\s+")
 _RELATION_SEP_RE = re.compile(r"[\s\-]+")
 _TRAILING_PUNCT = ".,;:!?\"'`"
+
+
+def utc_now() -> float:
+    """Return current UTC Unix timestamp in seconds."""
+    return datetime.now(timezone.utc).timestamp()
+
+
+def to_utc_timestamp(value: float | int | datetime | None = None) -> float:
+    """Convert None, numeric epoch seconds, or datetime into UTC epoch seconds."""
+    if value is None:
+        return utc_now()
+    if isinstance(value, datetime):
+        dt = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).timestamp()
+    return float(value)
+
+
+def to_utc_iso(value: float | int | datetime) -> str:
+    """Serialize a timestamp or datetime as an explicit UTC ISO-8601 string."""
+    ts = to_utc_timestamp(value)
+    return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
+
+
+def from_utc_iso(value: str) -> float:
+    """Parse an ISO-8601 string into UTC epoch seconds."""
+    cleaned = value.strip()
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1] + "+00:00"
+    dt = datetime.fromisoformat(cleaned)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).timestamp()
 
 
 def normalize_concept(text: str) -> str:
@@ -72,13 +104,13 @@ class ConceptNode:
     id: str
     label: str
     aliases: set[str] = field(default_factory=set)
-    created_at: float = field(default_factory=time.time)
-    updated_at: float = field(default_factory=time.time)
+    created_at: float = field(default_factory=utc_now)
+    updated_at: float = field(default_factory=utc_now)
     access_count: int = 0
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def register_alias(self, alias: str) -> None:
-        """Add an alternative surface form if it differs from the node id."""
+        """Add an alternative surface form if it is non-empty."""
         cleaned = _WHITESPACE_RE.sub(" ", alias.strip()).strip(_TRAILING_PUNCT)
         if cleaned:
             self.aliases.add(cleaned)
@@ -94,9 +126,9 @@ class KnowledgeEdge:
     weight: float = 1.0
     confidence: float = 1.0
     reinforcement_count: int = 1
-    created_at: float = field(default_factory=time.time)
-    updated_at: float = field(default_factory=time.time)
-    last_accessed: float = field(default_factory=time.time)
+    created_at: float = field(default_factory=utc_now)
+    updated_at: float = field(default_factory=utc_now)
+    last_accessed: float = field(default_factory=utc_now)
     source_texts: list[str] = field(default_factory=list)
     contradiction_count: int = 0
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -115,7 +147,7 @@ class ContradictionRecord:
     existing_edge_key: tuple[str, str, str]
     reason: str
     resolution: str
-    timestamp: float = field(default_factory=time.time)
+    timestamp: float = field(default_factory=utc_now)
 
 
 @dataclass

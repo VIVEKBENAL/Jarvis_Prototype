@@ -223,9 +223,7 @@ class BFSQueryEngine:
                     delta=self.graph.config.query_reinforce_delta,
                 )
             for nid in activated:
-                node = self.graph.nodes.get(nid)
-                if node is not None:
-                    node.access_count += 1
+                self.graph.record_node_access(nid)
 
         triples = [self._edge_to_triple(edge) for edge in ordered_edges]
         context = self._format_context(ordered_edges, triples)

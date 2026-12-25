@@ -1,9 +1,10 @@
-"""In-memory weighted typed knowledge graph with reinforcement, decay, pruning, and contradiction handling."""
+"""In-memory weighted typed knowledge graph with dirty tracking, lifecycle, and persistence hooks."""
 
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
 from typing import Any, Iterable
 
 from .models import (
@@ -14,6 +15,7 @@ from .models import (
     clamp_unit,
     normalize_concept,
     normalize_relation,
+    to_utc_timestamp,
 )
 
 DEFAULT_EXCLUSIVE_RELATIONS: frozenset[str] = frozenset(
@@ -96,15 +98,92 @@ class KnowledgeGraph:
         self._incoming: dict[str, set[tuple[str, str, str]]] = {}
         self._alias_index: dict[str, str] = {}
 
+        # Incremental change tracking for persistence
+        self._dirty_nodes: set[str] = set()
+        self._deleted_nodes: set[str] = set()
+        self._dirty_edges: set[tuple[str, str, str]] = set()
+        self._deleted_edges: set[tuple[str, str, str]] = set()
+        self._persisted_contradiction_count: int = 0
+        self._config_dirty: bool = True
+        self._sync_origin: str | None = None
+
+    @property
+    def is_dirty(self) -> bool:
+        """Whether the graph has unpersisted mutations."""
+        return (
+            bool(self._dirty_nodes)
+            or bool(self._deleted_nodes)
+            or bool(self._dirty_edges)
+            or bool(self._deleted_edges)
+            or self._config_dirty
+            or len(self.contradictions) > self._persisted_contradiction_count
+        )
+
+    @property
+    def dirty_count(self) -> int:
+        """Number of unpersisted node, edge, and contradiction mutations."""
+        new_contradictions = max(0, len(self.contradictions) - self._persisted_contradiction_count)
+        return (
+            len(self._dirty_nodes)
+            + len(self._deleted_nodes)
+            + len(self._dirty_edges)
+            + len(self._deleted_edges)
+            + new_contradictions
+        )
+
+    def mark_clean(self, sync_origin: str | None = None) -> None:
+        """Clear dirty/deleted change trackers after a successful storage commit."""
+        self._dirty_nodes.clear()
+        self._deleted_nodes.clear()
+        self._dirty_edges.clear()
+        self._deleted_edges.clear()
+        self._persisted_contradiction_count = len(self.contradictions)
+        self._config_dirty = False
+        if sync_origin is not None:
+            self._sync_origin = sync_origin
+
+    def _mark_node_dirty(self, node_id: str) -> None:
+        self._deleted_nodes.discard(node_id)
+        self._dirty_nodes.add(node_id)
+
+    def _mark_node_deleted(self, node_id: str) -> None:
+        self._dirty_nodes.discard(node_id)
+        self._deleted_nodes.add(node_id)
+
+    def _mark_edge_dirty(self, key: tuple[str, str, str]) -> None:
+        self._deleted_edges.discard(key)
+        self._dirty_edges.add(key)
+
+    def _mark_edge_deleted(self, key: tuple[str, str, str]) -> None:
+        self._dirty_edges.discard(key)
+        self._deleted_edges.add(key)
+
+    def restore_node(self, node: ConceptNode) -> None:
+        """Insert a preconstructed node during storage load without marking it dirty."""
+        self.nodes[node.id] = node
+        self._outgoing.setdefault(node.id, set())
+        self._incoming.setdefault(node.id, set())
+        self._alias_index[node.id] = node.id
+        for alias in node.aliases:
+            alias_id = normalize_concept(alias)
+            if alias_id:
+                self._alias_index[alias_id] = node.id
+
+    def restore_edge(self, edge: KnowledgeEdge) -> None:
+        """Insert a preconstructed edge during storage load without marking it dirty."""
+        self.edges[edge.key] = edge
+        self._outgoing.setdefault(edge.source, set()).add(edge.key)
+        self._incoming.setdefault(edge.target, set()).add(edge.key)
+
     def add_node(
         self,
         label: str,
         aliases: Iterable[str] | None = None,
         metadata: dict[str, Any] | None = None,
-        now: float | None = None,
+        now: float | datetime | None = None,
     ) -> ConceptNode:
         """Create or update a concept node identified by its normalized label."""
-        ts = time.time() if now is None else now
+        ts = to_utc_timestamp(now)
         node_id = normalize_concept(label)
         if not node_id:
             raise ValueError("Concept label cannot be empty")
@@ -134,7 +213,20 @@ class KnowledgeGraph:
                     self._alias_index[alias_id] = node_id
         if metadata:
             node.metadata.update(metadata)
+        self._mark_node_dirty(node_id)
         return node
+
+    def record_node_access(
+        self, node_id: str, now: float | datetime | None = None
+    ) -> None:
+        """Increment a node's access counter and mark it dirty."""
+        resolved = self._resolve_node_id(node_id)
+        node = self.nodes.get(resolved)
+        if node is None:
+            return
+        node.access_count += 1
+        node.updated_at = to_utc_timestamp(now)
+        self._mark_node_dirty(resolved)
 
     def get_node(self, label_or_id: str) -> ConceptNode | None:
         """Look up a node by normalized id or registered alias."""
@@ -159,6 +251,7 @@ class KnowledgeGraph:
         self.edges[edge.key] = edge
         self._outgoing.setdefault(edge.source, set()).add(edge.key)
         self._incoming.setdefault(edge.target, set()).add(edge.key)
+        self._mark_edge_dirty(edge.key)
 
     def _remove_edge(self, key: tuple[str, str, str]) -> KnowledgeEdge | None:
         edge = self.edges.pop(key, None)
@@ -168,6 +261,7 @@ class KnowledgeGraph:
             self._outgoing[key[0]].discard(key)
         if key[2] in self._incoming:
             self._incoming[key[2]].discard(key)
+        self._mark_edge_deleted(key)
         return edge
 
     def _apply_conflict_to_edge(
@@ -178,16 +272,14 @@ class KnowledgeGraph:
         incoming_strength: float,
         ts: float,
     ) -> tuple[bool, ContradictionRecord]:
-        """Resolve a conflict against one existing edge according to policy.
-
-        Returns (allow_insert_incoming, ContradictionRecord).
-        """
+        """Resolve a conflict against one existing edge according to policy."""
         policy = self.config.contradiction_policy
         existing_key = existing.key
         existing.contradiction_count += 1
         existing.updated_at = ts
 
         if policy == "keep_both":
+            self._mark_edge_dirty(existing_key)
             record = ContradictionRecord(
                 incoming=incoming,
                 existing_edge_key=existing_key,
@@ -214,6 +306,7 @@ class KnowledgeGraph:
                 self._remove_edge(existing_key)
                 resolution = "superseded_existing"
             else:
+                self._mark_edge_dirty(existing_key)
                 resolution = "weakened_existing"
             record = ContradictionRecord(
                 incoming=incoming,
@@ -234,6 +327,7 @@ class KnowledgeGraph:
                 self.config.min_weight,
                 existing.weight * self.config.contradiction_penalty,
             )
+            self._mark_edge_dirty(existing_key)
             resolution = "rejected_incoming"
             allow_incoming = False
 
@@ -279,6 +373,7 @@ class KnowledgeGraph:
         existing.updated_at = ts
 
         if self.config.contradiction_policy == "keep_both":
+            self._mark_edge_dirty(existing.key)
             resolution = "kept_both"
         elif (
             self.config.contradiction_policy == "recency_wins"
@@ -292,6 +387,7 @@ class KnowledgeGraph:
                 self._remove_edge(existing.key)
                 resolution = "removed_negated"
             else:
+                self._mark_edge_dirty(existing.key)
                 resolution = "weakened_existing"
 
         record = ContradictionRecord(
@@ -306,10 +402,10 @@ class KnowledgeGraph:
         return records
 
     def add_triple(
-        self, triple: Triple, now: float | None = None
+        self, triple: Triple, now: float | datetime | None = None
     ) -> tuple[KnowledgeEdge | None, list[ContradictionRecord]]:
         """Insert or reinforce a triple while checking for contradictions."""
-        ts = time.time() if now is None else now
+        ts = to_utc_timestamp(now)
         cleaned = triple.normalized()
         if not cleaned.subject or not cleaned.relation or not cleaned.object:
             raise ValueError("Triple subject, relation, and object must be non-empty")
@@ -374,7 +470,7 @@ class KnowledgeGraph:
         return edge, records
 
     def add_triples(
-        self, triples: Iterable[Triple], now: float | None = None
+        self, triples: Iterable[Triple], now: float | datetime | None = None
     ) -> tuple[list[KnowledgeEdge], list[ContradictionRecord]]:
         """Insert a sequence of triples and return active/updated edges and conflicts."""
         edges: list[KnowledgeEdge] = []
@@ -392,14 +488,14 @@ class KnowledgeGraph:
         delta: float | None = None,
         confidence: float = 1.0,
         source_text: str = "",
-        now: float | None = None,
+        now: float | datetime | None = None,
     ) -> KnowledgeEdge | None:
         """Strengthen an existing edge asymptotically toward max_weight."""
         edge = self.edges.get(key)
         if edge is None:
             return None
 
-        ts = time.time() if now is None else now
+        ts = to_utc_timestamp(now)
         step = self.config.reinforce_delta if delta is None else delta
         conf = clamp_unit(confidence)
         max_w = self.config.max_weight
@@ -411,9 +507,15 @@ class KnowledgeGraph:
         edge.last_accessed = ts
         if source_text and source_text not in edge.source_texts:
             edge.source_texts.append(source_text)
+        self._mark_edge_dirty(key)
         return edge
 
-    def decay(self, steps: float = 1.0, rate: float | None = None, now: float | None = None) -> int:
+    def decay(
+        self,
+        steps: float = 1.0,
+        rate: float | None = None,
+        now: float | datetime | None = None,
+    ) -> int:
         """Apply exponential weight decay across all edges in the graph."""
         if steps < 0:
             raise ValueError("Decay steps must be non-negative")
@@ -423,12 +525,41 @@ class KnowledgeGraph:
         if steps == 0 or not self.edges:
             return 0
 
-        ts = time.time() if now is None else now
+        ts = to_utc_timestamp(now)
         multiplier = factor ** steps
-        for edge in self.edges.values():
+        for key, edge in self.edges.items():
             edge.weight *= multiplier
             edge.updated_at = ts
+            self._mark_edge_dirty(key)
         return len(self.edges)
+
+    def decay_elapsed(
+        self,
+        now: float | datetime | None = None,
+        step_seconds: float = 86400.0,
+        rate: float | None = None,
+    ) -> int:
+        """Decay each edge proportionally to elapsed UTC seconds since its last update."""
+        if step_seconds <= 0:
+            raise ValueError("step_seconds must be positive")
+        factor = self.config.decay_factor if rate is None else rate
+        if not (0.0 < factor <= 1.0):
+            raise ValueError("Decay rate must be in (0.0, 1.0]")
+        if not self.edges:
+            return 0
+
+        ts = to_utc_timestamp(now)
+        decayed = 0
+        for key, edge in self.edges.items():
+            elapsed = ts - edge.updated_at
+            if elapsed <= 0:
+                continue
+            steps = elapsed / step_seconds
+            edge.weight *= factor ** steps
+            edge.updated_at = ts
+            self._mark_edge_dirty(key)
+            decayed += 1
+        return decayed
 
     def prune(
         self, min_weight: float | None = None, prune_orphans: bool = True
@@ -456,6 +587,7 @@ class KnowledgeGraph:
                         if self._alias_index.get(alias_id) == nid:
                             self._alias_index.pop(alias_id, None)
                     self._alias_index.pop(nid, None)
+                self._mark_node_deleted(nid)
                 pruned_nodes += 1
 
         return len(stale_keys), pruned_nodes
@@ -466,9 +598,10 @@ class KnowledgeGraph:
         rate: float | None = None,
         min_weight: float | None = None,
         prune_orphans: bool = True,
+        now: float | datetime | None = None,
     ) -> tuple[int, int]:
         """Apply decay followed by pruning of edges and orphan nodes."""
-        self.decay(steps=steps, rate=rate)
+        self.decay(steps=steps, rate=rate, now=now)
         return self.prune(min_weight=min_weight, prune_orphans=prune_orphans)
 
     def neighbors(
@@ -518,3 +651,18 @@ class KnowledgeGraph:
             "max_weight": max(weights) if weights else 0.0,
             "min_weight": min(weights) if weights else 0.0,
         }
+
+    def save(self, db_path: str | Path, incremental: bool = True) -> None:
+        """Persist this graph to a SQLite database file."""
+        from .storage import SQLiteStorage
+
+        with SQLiteStorage(db_path) as storage:
+            storage.save(self, incremental=incremental)
+
+    @classmethod
+    def load(cls, db_path: str | Path) -> KnowledgeGraph:
+        """Load a KnowledgeGraph from an existing SQLite database file."""
+        from .storage import SQLiteStorage
+
+        with SQLiteStorage(db_path) as storage:
+            return storage.load()
