@@ -878,6 +878,99 @@ def export_unlabelled_graph_pairs(
     return out_path
 
 
+def export_mixed_unlabelled_pairs(
+    graph: KnowledgeGraph,
+    output_csv: str | Path,
+    *,
+    high_sim_count: int = 150,
+    random_count: int = 50,
+    scorer: PairScorer | None = None,
+    seed: int = 42,
+) -> Path:
+    """Export shuffled high-similarity + random unlabelled pairs without score columns."""
+    import numpy as np
+
+    node_ids = sorted(graph.nodes.keys())
+    if len(node_ids) < 2:
+        raise ValueError("Graph must contain at least 2 nodes to export candidate pairs")
+
+    labels = [graph.nodes[nid].label for nid in node_ids]
+    n = len(node_ids)
+    total_possible = n * (n - 1) // 2
+    high_target = min(high_sim_count, total_possible)
+
+    selected_indices: list[tuple[int, int]] = []
+    selected_set: set[tuple[int, int]] = set()
+
+    if high_target > 0 and scorer is not None:
+        if isinstance(scorer, SentenceTransformerScorer):
+            emb = scorer.model.encode(
+                labels,
+                batch_size=scorer.batch_size,
+                normalize_embeddings=True,
+                convert_to_numpy=True,
+                show_progress_bar=False,
+            )
+            sim_mat = emb @ emb.T
+            np.fill_diagonal(sim_mat, -np.inf)
+            iu, ju = np.triu_indices(n, k=1)
+            upper_sims = sim_mat[iu, ju]
+            if len(upper_sims) <= high_target:
+                top_pos = np.argsort(-upper_sims)
+            else:
+                part = np.argpartition(-upper_sims, high_target)[:high_target]
+                top_pos = part[np.argsort(-upper_sims[part])]
+            for idx in top_pos:
+                pair_ij = (int(iu[idx]), int(ju[idx]))
+                selected_indices.append(pair_ij)
+                selected_set.add(pair_ij)
+        else:
+            raw_pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
+            scores = scorer.score_pairs([(labels[i], labels[j]) for i, j in raw_pairs])
+            ranked_idx = sorted(
+                range(len(raw_pairs)),
+                key=lambda k: (-scores[k], raw_pairs[k][0], raw_pairs[k][1]),
+            )[:high_target]
+            for k in ranked_idx:
+                pair_ij = raw_pairs[k]
+                selected_indices.append(pair_ij)
+                selected_set.add(pair_ij)
+
+    rng = random.Random(seed)
+    rem_target = min(random_count, total_possible - len(selected_set))
+    if rem_target > 0:
+        if total_possible <= 200_000:
+            remaining_pool = [
+                (i, j)
+                for i in range(n)
+                for j in range(i + 1, n)
+                if (i, j) not in selected_set
+            ]
+            sampled = rng.sample(remaining_pool, rem_target)
+            selected_indices.extend(sampled)
+        else:
+            while len(selected_indices) < len(selected_set) + rem_target:
+                i = rng.randrange(n)
+                j = rng.randrange(n)
+                if i == j:
+                    continue
+                pair_ij = (i, j) if i < j else (j, i)
+                if pair_ij not in selected_set:
+                    selected_set.add(pair_ij)
+                    selected_indices.append(pair_ij)
+
+    rng.shuffle(selected_indices)
+
+    out_path = Path(output_csv)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(["node_a_id", "node_a_label", "node_b_id", "node_b_label", "label"])
+        for i, j in selected_indices:
+            writer.writerow([node_ids[i], labels[i], node_ids[j], labels[j], ""])
+    return out_path
+
+
 def evaluate_labelled_pairs_csv(
     csv_path: str | Path,
     scorer: PairScorer,
