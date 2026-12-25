@@ -5,12 +5,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Sequence
 
 from .extractor import ExtractionResult, TripleExtractor
 from .graph import GraphConfig, KnowledgeGraph
 from .llm import CallableLLMClient, LLMClient, auto_detect_llm_client
-from .merging import EntityMerger, PairScorer
+from .merging import (
+    EntityMerger,
+    JudgeCostEstimate,
+    MergePipelineResult,
+    PairScorer,
+    build_node_source_sentence_lookup,
+    estimate_judge_cost,
+)
 from .models import (
     ContradictionRecord,
     KnowledgeEdge,
@@ -173,28 +180,154 @@ class Jarvis:
         self._maybe_flush()
         return res
 
+    def _resolve_merger(
+        self,
+        *,
+        scorer: PairScorer | Callable[[str, str], float] | None = None,
+        threshold: float | None = None,
+    ) -> EntityMerger:
+        if scorer is not None:
+            eff_threshold = 0.85 if threshold is None else threshold
+            return EntityMerger(scorer, threshold=eff_threshold)
+        if self.entity_merger is not None:
+            return self.entity_merger
+        raise ValueError("Provide an entity_merger on Jarvis or pass a scorer")
+
+    def filter_merge_candidates(
+        self,
+        *,
+        scorer: PairScorer | Callable[[str, str], float] | None = None,
+        threshold: float | None = None,
+        verifier_threshold: float | None = None,
+        candidate_pairs: Iterable[tuple[str, str]] | None = None,
+        drop_self_loops: bool = True,
+    ) -> tuple[int, int, list[MergeProposal]]:
+        """Dry-run local stage-1/stage-2 candidate filter with zero cloud LLM calls."""
+        merger = self._resolve_merger(scorer=scorer, threshold=threshold)
+        return merger.filter_candidates_with_stats(
+            self.graph,
+            threshold=threshold,
+            verifier_threshold=verifier_threshold,
+            candidate_pairs=candidate_pairs,
+            drop_self_loops=drop_self_loops,
+        )
+
+    def estimate_merge_judge_cost(
+        self,
+        candidates: Sequence[MergeProposal],
+        *,
+        total_node_pairs: int = 0,
+        stage1_survivors: int | None = None,
+        source_sentence_lookup: dict[str, str] | None = None,
+        corpus_dir: str | Path | None = None,
+        batch_size: int | None = None,
+    ) -> JudgeCostEstimate:
+        """Compute exact candidate/prompt cost estimate before making any judge API call."""
+        lookup = (
+            source_sentence_lookup
+            if source_sentence_lookup is not None
+            else build_node_source_sentence_lookup(self.graph, corpus_dir=corpus_dir)
+        )
+        eff_batch = (
+            self.entity_merger.judge.batch_size
+            if batch_size is None and self.entity_merger and self.entity_merger.judge
+            else (batch_size or 10)
+        )
+        return estimate_judge_cost(
+            candidates,
+            lookup,
+            total_node_pairs=total_node_pairs,
+            stage1_survivors=stage1_survivors,
+            batch_size=eff_batch,
+        )
+
+    def propose_merges_detailed(
+        self,
+        *,
+        scorer: PairScorer | Callable[[str, str], float] | None = None,
+        threshold: float | None = None,
+        verifier_threshold: float | None = None,
+        candidate_pairs: Iterable[tuple[str, str]] | None = None,
+        drop_self_loops: bool = True,
+        source_sentence_lookup: dict[str, str] | None = None,
+        corpus_dir: str | Path | None = None,
+        use_judge: bool = True,
+        judge_cache_path: str | Path | None = None,
+        judge_progress_fn: Callable[[str], None] | None = None,
+    ) -> MergePipelineResult:
+        """Dry-run multi-stage entity merge proposals without modifying the graph."""
+        merger = self._resolve_merger(scorer=scorer, threshold=threshold)
+        return merger.propose_merges_detailed(
+            self.graph,
+            threshold=threshold,
+            verifier_threshold=verifier_threshold,
+            candidate_pairs=candidate_pairs,
+            drop_self_loops=drop_self_loops,
+            source_sentence_lookup=source_sentence_lookup,
+            corpus_dir=corpus_dir,
+            use_judge=use_judge,
+            judge_cache_path=judge_cache_path,
+            judge_progress_fn=judge_progress_fn,
+        )
+
     def propose_merges(
         self,
         *,
         scorer: PairScorer | Callable[[str, str], float] | None = None,
         threshold: float | None = None,
+        verifier_threshold: float | None = None,
         candidate_pairs: Iterable[tuple[str, str]] | None = None,
         drop_self_loops: bool = True,
+        source_sentence_lookup: dict[str, str] | None = None,
+        corpus_dir: str | Path | None = None,
+        use_judge: bool = True,
+        judge_cache_path: str | Path | None = None,
+        judge_progress_fn: Callable[[str], None] | None = None,
     ) -> list[MergeProposal]:
         """Dry-run entity merge proposals with similarity scores without modifying the graph."""
-        if scorer is not None:
-            eff_threshold = 0.85 if threshold is None else threshold
-            merger = EntityMerger(scorer, threshold=eff_threshold)
-        elif self.entity_merger is not None:
-            merger = self.entity_merger
-        else:
-            raise ValueError("Provide an entity_merger on Jarvis or pass a scorer")
+        merger = self._resolve_merger(scorer=scorer, threshold=threshold)
         return merger.propose_merges(
             self.graph,
             threshold=threshold,
+            verifier_threshold=verifier_threshold,
             candidate_pairs=candidate_pairs,
             drop_self_loops=drop_self_loops,
+            source_sentence_lookup=source_sentence_lookup,
+            corpus_dir=corpus_dir,
+            use_judge=use_judge,
+            judge_cache_path=judge_cache_path,
+            judge_progress_fn=judge_progress_fn,
         )
+
+    def apply_approved_merges(
+        self,
+        proposals: Sequence[MergeProposal],
+        *,
+        drop_self_loops: bool = True,
+    ) -> list[MergeRecord]:
+        """Apply only caller-approved MergeProposals reversibly via merge_nodes."""
+        applied: list[MergeRecord] = []
+        for prop in proposals:
+            if prop.source_id not in self.graph.nodes or prop.target_id not in self.graph.nodes:
+                continue
+            if prop.source_id == prop.target_id:
+                continue
+            reason = (
+                f"design_b_judge: {prop.judge_reason}"
+                if prop.judge_reason
+                else "entity_merger"
+            )
+            rec = self.graph.merge_nodes(
+                prop.source_id,
+                prop.target_id,
+                score=prop.score,
+                reason=reason,
+                drop_self_loops=drop_self_loops,
+            )
+            applied.append(rec)
+        if applied:
+            self._maybe_flush()
+        return applied
 
     def merge_nodes(
         self,

@@ -166,6 +166,9 @@ class MergeProposal:
     stage1_score: float | None = None
     would_drop_self_loops: list[tuple[str, str, str]] = field(default_factory=list)
     conflict_previews: list[str] = field(default_factory=list)
+    stage2_score: float | None = None
+    judge_verdict: bool | None = None
+    judge_reason: str | None = None
 
 
 @dataclass

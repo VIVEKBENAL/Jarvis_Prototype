@@ -17,12 +17,18 @@ os.environ.setdefault("HF_DEACTIVATE_ASYNC_LOAD", "1")
 
 from jarvis.llm import LLMClient, LLMError, OpenAICompatibleClient, load_dotenv
 from jarvis.merging import (
+    AICREDITS_DEFAULT_BASE_URL,
     BinaryMetrics,
     CrossEncoderScorer,
+    DEFAULT_JUDGE_MODEL,
+    FROZEN_MERGE_JUDGE_SYSTEM_PROMPT,
     LabeledPair,
     SentenceTransformerScorer,
+    build_aicredits_judge_client,
     compute_binary_metrics,
     evaluate_two_stage_pipeline,
+    format_judge_batch_prompt,
+    parse_judge_batch_response,
     select_precision_threshold,
     select_two_stage_thresholds,
 )
@@ -37,8 +43,7 @@ _WHITESPACE_RE = re.compile(r"\s+")
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _CODE_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
-AICREDITS_DEFAULT_BASE_URL = "https://api.aicredits.in/v1"
-AICREDITS_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+AICREDITS_DEFAULT_MODEL = DEFAULT_JUDGE_MODEL
 OLLAMA_CLOUD_BASE_URL = "https://ollama.com/v1"
 DEFAULT_TEACHER_MODEL = AICREDITS_DEFAULT_MODEL
 FALLBACK_TEACHER_MODEL = None
@@ -48,20 +53,7 @@ DEFAULT_TEST_ALONE_CACHE_PATH = Path("data/teacher_test_alone_predictions.json")
 DEFAULT_TEST_FILTERED_CACHE_PATH = Path("data/teacher_test_filtered_predictions.json")
 DEFAULT_TEST_REPORT_PATH = Path("results/teacher_test_eval_report.json")
 
-_TEACHER_SYSTEM_PROMPT = (
-    "You are an expert ontologist adjudicating whether two concept nodes extracted from a computer-science "
-    "knowledge graph should be merged into a single node.\n"
-    "Decision rule:\n"
-    "- Answer true (same_concept=true) ONLY if term_a and term_b denote the exact SAME underlying concept, "
-    "entity, synonym, spelling/hyphenation variant, or abbreviation/full-form equivalent as used in their source sentences.\n"
-    "- Answer false (same_concept=false) if one is a narrower subtype, qualified variant, version, or broader category "
-    'of the other (e.g., "protocol" vs "routing protocol", "1990s" vs "late 1990s"), or if they are distinct siblings, '
-    "antonyms, components, or unrelated concepts.\n"
-    "- Because a wrong merge corrupts the knowledge graph, only return true when clearly equivalent; if unsure or one term "
-    "adds a meaningful modifier/qualifier, return false.\n"
-    "Respond ONLY with a JSON array of objects, one per input pair in order, with exact keys:\n"
-    '"id" (exact string id from input), "reason" (one brief concise sentence), and "same_concept" (boolean true or false).'
-)
+_TEACHER_SYSTEM_PROMPT = FROZEN_MERGE_JUDGE_SYSTEM_PROMPT
 
 
 @dataclass(frozen=True)
@@ -190,81 +182,14 @@ def format_teacher_batch_prompt(pairs: list[BlindedTuningPair]) -> str:
         }
         for p in pairs
     ]
-    return (
-        "Classify whether each candidate pair below should be merged (`same_concept`: true or false) "
-        "based strictly on the terms and their source sentences:\n\n"
-        + json.dumps(payload, indent=2, ensure_ascii=False)
-    )
+    return format_judge_batch_prompt(payload)
 
 
 def parse_teacher_batch_response(
     raw: str, expected_ids: list[str]
 ) -> dict[str, dict[str, Any]]:
     """Parse teacher JSON response into {pair_id: {'same_concept': bool, 'pred': 0|1, 'reason': str}}."""
-    cleaned = _THINK_RE.sub("", raw).strip()
-    fence = _CODE_FENCE_RE.search(cleaned)
-    if fence:
-        cleaned = fence.group(1).strip()
-
-    loaded: Any = None
-    try:
-        loaded = json.loads(cleaned)
-    except json.JSONDecodeError:
-        decoder = json.JSONDecoder()
-        for start in sorted(idx for idx in (cleaned.find("["), cleaned.find("{")) if idx != -1):
-            try:
-                loaded, _ = decoder.raw_decode(cleaned, start)
-                break
-            except json.JSONDecodeError:
-                continue
-
-    if isinstance(loaded, dict):
-        items = (
-            loaded.get("results")
-            or loaded.get("predictions")
-            or loaded.get("pairs")
-            or loaded.get("items")
-            or [loaded]
-        )
-    elif isinstance(loaded, list):
-        items = loaded
-    else:
-        raise ValueError("Teacher response did not contain a valid JSON array/object")
-
-    expected_set = set(expected_ids)
-    out: dict[str, dict[str, Any]] = {}
-    for item in items:
-        if not isinstance(item, dict):
-            continue
-        pid = str(item.get("id") or item.get("pair_id") or "").strip()
-        if pid not in expected_set:
-            continue
-        raw_bool = item.get("same_concept")
-        if raw_bool is None:
-            raw_bool = item.get("label")
-        if raw_bool is None:
-            raw_bool = item.get("merge")
-        if isinstance(raw_bool, bool):
-            pred = 1 if raw_bool else 0
-        elif isinstance(raw_bool, (int, float)) and raw_bool in (0, 1):
-            pred = int(raw_bool)
-        elif isinstance(raw_bool, str) and raw_bool.strip().lower() in {"true", "1", "yes", "false", "0", "no"}:
-            pred = 1 if raw_bool.strip().lower() in {"true", "1", "yes"} else 0
-        else:
-            continue
-
-        reason = str(item.get("reason") or item.get("explanation") or "").strip()
-        out[pid] = {
-            "id": pid,
-            "pred": pred,
-            "same_concept": bool(pred),
-            "reason": reason,
-        }
-
-    missing = [pid for pid in expected_ids if pid not in out]
-    if missing:
-        raise ValueError(f"Teacher response missing predictions for pair IDs: {missing}")
-    return out
+    return parse_judge_batch_response(raw, expected_ids)
 
 
 def label_tuning_pairs_with_teacher(
@@ -337,20 +262,9 @@ def build_aicredits_client(
     min_request_interval: float = 1.0,
 ) -> OpenAICompatibleClient:
     """Construct OpenAICompatibleClient pointed at AICredits using AICREDITS_API_KEY."""
-    load_dotenv(".env", override=False)
-    api_key = os.environ.get("AICREDITS_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("AICREDITS_API_KEY is not set in environment or .env")
-    base_url = (
-        os.environ.get("AICREDITS_BASE_URL", AICREDITS_DEFAULT_BASE_URL).strip()
-        or AICREDITS_DEFAULT_BASE_URL
-    )
-    return OpenAICompatibleClient(
-        base_url=base_url,
-        api_key=api_key,
+    return build_aicredits_judge_client(
         model=model,
         timeout=timeout,
-        temperature=0.0,
         max_retries=max_retries,
         min_request_interval=min_request_interval,
     )

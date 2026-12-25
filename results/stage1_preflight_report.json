@@ -1,0 +1,44 @@
+{
+  "stage": "Stage 1 Preflight (local 0.55 / 0.20 filter only, ZERO API calls)",
+  "auto_merge": false,
+  "dry_run": true,
+  "design_b_config": {
+    "bi_encoder": "models/phase2/best_bi_encoder_full",
+    "bi_encoder_max_seq_length": 32,
+    "stage1_threshold": 0.55,
+    "cross_encoder": "models/phase2/best_cross_encoder",
+    "stage2_threshold": 0.2,
+    "judge_model": "deepseek/deepseek-v4.1-flash",
+    "judge_batch_size": 10
+  },
+  "graph_snapshot": {
+    "node_count": 3768,
+    "edge_count": 3469,
+    "connected_components": 578
+  },
+  "candidate_funnel": {
+    "total_unordered_node_pairs": 7097028,
+    "stage1_survivors_ge_0_55": 10084,
+    "stage2_survivors_ge_0_20": 8796,
+    "candidates_with_self_loops": 132,
+    "candidates_with_conflicts": 0
+  },
+  "api_cost_estimate_before_calls": {
+    "total_node_pairs": 7097028,
+    "stage1_survivors": 10084,
+    "stage2_survivors": 8796,
+    "batch_size": 10,
+    "estimated_http_calls": 880,
+    "exact_prompt_chars": 5532544,
+    "estimated_prompt_tokens": 1455933,
+    "estimated_completion_tokens": 404616,
+    "estimated_cost_usd": 0.922319,
+    "estimated_cost_inr": 78.4
+  },
+  "cost_assumptions": {
+    "input_usd_per_1m_tokens": 0.3,
+    "output_usd_per_1m_tokens": 1.2,
+    "inr_per_usd": 85.0,
+    "note": "Exact token count depends on tokenizer/response length; live AICredits INR billing may differ slightly."
+  }
+}

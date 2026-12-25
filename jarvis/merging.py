@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import math
 import os
 import random
 import re
+import time
 import urllib.request
 import zipfile
 from dataclasses import dataclass, field
@@ -17,11 +19,69 @@ from typing import Any, Callable, Iterable, Protocol, Sequence, runtime_checkabl
 os.environ.setdefault("HF_DEACTIVATE_ASYNC_LOAD", "1")
 
 from .graph import KnowledgeGraph
+from .llm import CallableLLMClient, LLMClient, OpenAICompatibleClient, load_dotenv
 from .models import MergeProposal, MergeRecord, normalize_concept
 
 _SIMLEX_URL = "https://fh295.github.io/SimLex-999.zip"
 _WHITESPACE_RE = re.compile(r"\s+")
 _SURFACE_STRIP_RE = re.compile(r"[^a-z0-9]+")
+_THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_CODE_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
+_SENTENCE_BREAK_RE = re.compile(
+    r"(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bvs)(?<!\bal)(?<!\bfig)(?<!\beq)(?<!\bU\.S)(?<!\b[A-Z])(?<!\d)[.!?]+(?:\s+|$)"
+)
+_SENTENCE_STOPWORDS = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "of",
+        "in",
+        "on",
+        "at",
+        "to",
+        "for",
+        "by",
+        "with",
+        "as",
+        "and",
+        "or",
+        "from",
+        "into",
+        "that",
+        "this",
+        "has",
+        "have",
+        "had",
+    }
+)
+
+AICREDITS_DEFAULT_BASE_URL = "https://api.aicredits.in/v1"
+DEFAULT_JUDGE_MODEL = "deepseek/deepseek-v4.1-flash"
+DEFAULT_DESIGN_B_BI_MODEL = "models/phase2/best_bi_encoder_full"
+DEFAULT_DESIGN_B_CE_MODEL = "models/phase2/best_cross_encoder"
+DEFAULT_DESIGN_B_STAGE1_THRESHOLD = 0.55
+DEFAULT_DESIGN_B_STAGE2_THRESHOLD = 0.20
+
+FROZEN_MERGE_JUDGE_SYSTEM_PROMPT = (
+    "You are an expert ontologist adjudicating whether two concept nodes extracted from a computer-science "
+    "knowledge graph should be merged into a single node.\n"
+    "Decision rule:\n"
+    "- Answer true (same_concept=true) ONLY if term_a and term_b denote the exact SAME underlying concept, "
+    "entity, synonym, spelling/hyphenation variant, or abbreviation/full-form equivalent as used in their source sentences.\n"
+    "- Answer false (same_concept=false) if one is a narrower subtype, qualified variant, version, or broader category "
+    'of the other (e.g., "protocol" vs "routing protocol", "1990s" vs "late 1990s"), or if they are distinct siblings, '
+    "antonyms, components, or unrelated concepts.\n"
+    "- Because a wrong merge corrupts the knowledge graph, only return true when clearly equivalent; if unsure or one term "
+    "adds a meaningful modifier/qualifier, return false.\n"
+    "Respond ONLY with a JSON array of objects, one per input pair in order, with exact keys:\n"
+    '"id" (exact string id from input), "reason" (one brief concise sentence), and "same_concept" (boolean true or false).'
+)
 
 
 def clean_term(raw: str) -> str:
@@ -695,6 +755,550 @@ def select_two_stage_thresholds(
     return best_tuple
 
 
+def split_sentences(text: str) -> list[str]:
+    """Split chunk or paragraph text into readable sentences without tearing common abbreviations."""
+    sentences: list[str] = []
+    for para in re.split(r"\n+", text):
+        cleaned_para = para.strip()
+        if not cleaned_para:
+            continue
+        start = 0
+        for match in _SENTENCE_BREAK_RE.finditer(cleaned_para):
+            end = match.end()
+            piece = cleaned_para[start:end].strip()
+            if piece:
+                sentences.append(piece)
+            start = end
+        tail = cleaned_para[start:].strip()
+        if tail:
+            sentences.append(tail)
+    return sentences
+
+
+def chunk_text_paragraphs(
+    text: str,
+    *,
+    max_chars: int = 5000,
+    max_paragraphs: int = 8,
+) -> list[str]:
+    """Group consecutive non-empty paragraphs into chunks bounded by chars and paragraph count."""
+    paragraphs = [p.strip() for p in re.split(r"\n+", text) if p.strip()]
+    chunks: list[str] = []
+    current: list[str] = []
+    current_len = 0
+
+    for para in paragraphs:
+        added_len = len(para) + (2 if current else 0)
+        if current and (len(current) >= max_paragraphs or current_len + added_len > max_chars):
+            chunks.append("\n\n".join(current))
+            current = [para]
+            current_len = len(para)
+        else:
+            current.append(para)
+            current_len += added_len
+
+    if current:
+        chunks.append("\n\n".join(current))
+    return chunks
+
+
+def build_node_source_sentence_lookup(
+    graph: KnowledgeGraph,
+    *,
+    corpus_dir: str | Path | None = None,
+    max_chars: int = 5000,
+    max_paragraphs: int = 8,
+) -> dict[str, str]:
+    """Find the best verbatim source sentence for each node from edge source texts or corpus chunks."""
+    chunks_by_cid: dict[str, str] = {}
+    if corpus_dir is not None:
+        cdir = Path(corpus_dir)
+        if cdir.exists():
+            files = sorted(
+                p for p in cdir.glob("*.txt") if p.name.upper() != "SOURCES.TXT"
+            )
+            for file_path in files:
+                raw_chunks = chunk_text_paragraphs(
+                    file_path.read_text(encoding="utf-8"),
+                    max_chars=max_chars,
+                    max_paragraphs=max_paragraphs,
+                )
+                for idx, chunk_text in enumerate(raw_chunks):
+                    chunks_by_cid[f"{file_path.name}::chunk_{idx}"] = chunk_text
+
+    sentences_cache: dict[str, list[str]] = {}
+    node_sources: dict[str, list[str]] = {nid: [] for nid in graph.nodes}
+    seen_per_node: dict[str, set[str]] = {nid: set() for nid in graph.nodes}
+
+    for edge in graph.edges.values():
+        for src in edge.source_texts:
+            if not src:
+                continue
+            for end_id in (edge.source, edge.target):
+                if end_id in seen_per_node and src not in seen_per_node[end_id]:
+                    seen_per_node[end_id].add(src)
+                    node_sources[end_id].append(src)
+
+    lookup: dict[str, str] = {}
+    for nid, node in graph.nodes.items():
+        terms = [t.strip().lower() for t in [node.label, *sorted(node.aliases)] if t.strip()]
+        term_patterns = [
+            re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE)
+            for term in terms
+        ]
+        term_tokens = {
+            tok
+            for term in terms
+            for tok in re.findall(r"[a-z0-9]+", term)
+            if tok not in _SENTENCE_STOPWORDS
+        }
+
+        candidate_sentences: list[str] = []
+        for src in node_sources.get(nid, []):
+            if src in chunks_by_cid:
+                if src not in sentences_cache:
+                    sentences_cache[src] = split_sentences(chunks_by_cid[src])
+                candidate_sentences.extend(sentences_cache[src])
+            else:
+                candidate_sentences.extend(split_sentences(src))
+
+        best_sentence = ""
+        best_score = -1.0
+        for sent in candidate_sentences:
+            lower = sent.lower()
+            exact_word = any(pat.search(sent) for pat in term_patterns)
+            substr_hit = any(term in lower for term in terms)
+            sent_tokens = set(re.findall(r"[a-z0-9]+", lower))
+            overlap = (
+                len(term_tokens & sent_tokens) / len(term_tokens) if term_tokens else 0.0
+            )
+            score = (
+                (10.0 if exact_word else 0.0)
+                + (6.0 if substr_hit else 0.0)
+                + (3.0 * overlap)
+                + (0.25 if len(sent) >= 25 else 0.0)
+            )
+            if score > best_score or (score == best_score and len(sent) > len(best_sentence)):
+                best_score = score
+                best_sentence = sent
+
+        if not best_sentence and candidate_sentences:
+            best_sentence = candidate_sentences[0]
+        lookup[nid] = best_sentence
+    return lookup
+
+
+@dataclass(frozen=True)
+class JudgeCostEstimate:
+    """Preflight token and API cost estimate computed before calling the cloud LLM judge."""
+
+    total_node_pairs: int
+    stage1_survivors: int
+    stage2_survivors: int
+    batch_size: int
+    estimated_http_calls: int
+    exact_prompt_chars: int
+    estimated_prompt_tokens: int
+    estimated_completion_tokens: int
+    estimated_cost_usd: float
+    estimated_cost_inr: float
+
+
+@dataclass(frozen=True)
+class JudgeCandidateDecision:
+    """Decision record produced by the cloud LLM judge for a surviving candidate pair."""
+
+    pair_id: str
+    proposal: MergeProposal
+    sentence_a: str
+    sentence_b: str
+    same_concept: bool
+    reason: str
+
+
+@dataclass(frozen=True)
+class MergePipelineResult:
+    """Full dry-run output across local filtering and optional LLM judge verification."""
+
+    total_node_pairs: int
+    stage1_survivors: int
+    stage2_candidates: list[MergeProposal]
+    accepted_proposals: list[MergeProposal]
+    rejected_candidates: list[JudgeCandidateDecision]
+    judged_decisions: list[JudgeCandidateDecision]
+    cost_estimate: JudgeCostEstimate | None = None
+    judge_usage: dict[str, Any] = field(default_factory=dict)
+
+
+@runtime_checkable
+class MergeJudge(Protocol):
+    """Protocol for an LLM judge verifying surviving entity-merge candidates."""
+
+    model_name: str
+    batch_size: int
+    system_prompt: str
+
+    def adjudicate(
+        self,
+        candidates: Sequence[MergeProposal],
+        sentence_lookup: dict[str, str],
+        *,
+        progress_fn: Callable[[str], None] | None = None,
+        cache_path: str | Path | None = None,
+    ) -> tuple[list[JudgeCandidateDecision], dict[str, Any]]:
+        """Return adjudication decisions and usage telemetry without mutating graph."""
+        ...
+
+
+def format_judge_batch_prompt(payload_items: Sequence[dict[str, str]]) -> str:
+    """Format the frozen user prompt containing only terms, pair IDs, and source sentences."""
+    return (
+        "Classify whether each candidate pair below should be merged (`same_concept`: true or false) "
+        "based strictly on the terms and their source sentences:\n\n"
+        + json.dumps(list(payload_items), indent=2, ensure_ascii=False)
+    )
+
+
+def parse_judge_batch_response(
+    raw: str, expected_ids: Sequence[str]
+) -> dict[str, dict[str, Any]]:
+    """Parse JSON array response from the merge judge, stripping thinking/code fences."""
+    cleaned = _THINK_RE.sub("", raw).strip()
+    fence = _CODE_FENCE_RE.search(cleaned)
+    if fence:
+        cleaned = fence.group(1).strip()
+
+    loaded: Any = None
+    try:
+        loaded = json.loads(cleaned)
+    except json.JSONDecodeError:
+        decoder = json.JSONDecoder()
+        for start in sorted(idx for idx in (cleaned.find("["), cleaned.find("{")) if idx != -1):
+            try:
+                loaded, _ = decoder.raw_decode(cleaned, start)
+                break
+            except json.JSONDecodeError:
+                continue
+
+    if isinstance(loaded, dict):
+        items = (
+            loaded.get("results")
+            or loaded.get("predictions")
+            or loaded.get("pairs")
+            or loaded.get("items")
+            or [loaded]
+        )
+    elif isinstance(loaded, list):
+        items = loaded
+    else:
+        raise ValueError("Judge response did not contain a valid JSON array/object")
+
+    expected_set = set(expected_ids)
+    out: dict[str, dict[str, Any]] = {}
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        pid = str(item.get("id") or item.get("pair_id") or "").strip()
+        if pid not in expected_set:
+            continue
+        raw_bool = item.get("same_concept")
+        if raw_bool is None:
+            raw_bool = item.get("label")
+        if raw_bool is None:
+            raw_bool = item.get("merge")
+        if isinstance(raw_bool, bool):
+            pred = 1 if raw_bool else 0
+        elif isinstance(raw_bool, (int, float)) and raw_bool in (0, 1):
+            pred = int(raw_bool)
+        elif isinstance(raw_bool, str) and raw_bool.strip().lower() in {
+            "true",
+            "1",
+            "yes",
+            "false",
+            "0",
+            "no",
+        }:
+            pred = 1 if raw_bool.strip().lower() in {"true", "1", "yes"} else 0
+        else:
+            continue
+
+        reason = str(item.get("reason") or item.get("explanation") or "").strip()
+        out[pid] = {
+            "id": pid,
+            "pred": pred,
+            "same_concept": bool(pred),
+            "reason": reason,
+        }
+
+    missing = [pid for pid in expected_ids if pid not in out]
+    if missing:
+        raise ValueError(f"Judge response missing predictions for pair IDs: {missing}")
+    return out
+
+
+def _proposal_cache_key(prop: MergeProposal) -> str:
+    return f"{prop.source_id}||{prop.target_id}"
+
+
+def _build_judge_payload_items(
+    candidates: Sequence[MergeProposal],
+    sentence_lookup: dict[str, str],
+) -> list[dict[str, str]]:
+    items: list[dict[str, str]] = []
+    for idx, prop in enumerate(candidates):
+        items.append(
+            {
+                "id": f"cand_{idx:04d}",
+                "term_a": prop.source_label,
+                "sentence_a": sentence_lookup.get(prop.source_id, ""),
+                "term_b": prop.target_label,
+                "sentence_b": sentence_lookup.get(prop.target_id, ""),
+            }
+        )
+    return items
+
+
+def estimate_judge_cost(
+    candidates: Sequence[MergeProposal],
+    sentence_lookup: dict[str, str],
+    *,
+    total_node_pairs: int = 0,
+    stage1_survivors: int | None = None,
+    batch_size: int = 10,
+    system_prompt: str = FROZEN_MERGE_JUDGE_SYSTEM_PROMPT,
+    input_usd_per_1m: float = 0.30,
+    output_usd_per_1m: float = 1.20,
+    inr_per_usd: float = 85.0,
+) -> JudgeCostEstimate:
+    """Estimate HTTP call count, tokens, and API cost without making any network requests."""
+    if batch_size <= 0:
+        raise ValueError("batch_size must be positive")
+    eff_s1 = len(candidates) if stage1_survivors is None else int(stage1_survivors)
+    if not candidates:
+        return JudgeCostEstimate(
+            total_node_pairs=total_node_pairs,
+            stage1_survivors=eff_s1,
+            stage2_survivors=0,
+            batch_size=batch_size,
+            estimated_http_calls=0,
+            exact_prompt_chars=0,
+            estimated_prompt_tokens=0,
+            estimated_completion_tokens=0,
+            estimated_cost_usd=0.0,
+            estimated_cost_inr=0.0,
+        )
+
+    payload_items = _build_judge_payload_items(candidates, sentence_lookup)
+    num_batches = (len(payload_items) + batch_size - 1) // batch_size
+    total_chars = 0
+    for start in range(0, len(payload_items), batch_size):
+        batch = payload_items[start : start + batch_size]
+        user_prompt = format_judge_batch_prompt(batch)
+        total_chars += len(system_prompt) + len(user_prompt)
+
+    # Calibrated from Step 1 AICredits deepseek-v4.1-flash run (~3.8 chars/prompt token, ~46 comp tokens/pair).
+    est_prompt_tokens = math.ceil(total_chars / 3.8)
+    est_completion_tokens = len(payload_items) * 46
+    est_usd = (
+        (est_prompt_tokens / 1_000_000.0) * input_usd_per_1m
+        + (est_completion_tokens / 1_000_000.0) * output_usd_per_1m
+    )
+    est_inr = est_usd * inr_per_usd
+    return JudgeCostEstimate(
+        total_node_pairs=total_node_pairs,
+        stage1_survivors=eff_s1,
+        stage2_survivors=len(candidates),
+        batch_size=batch_size,
+        estimated_http_calls=num_batches,
+        exact_prompt_chars=total_chars,
+        estimated_prompt_tokens=est_prompt_tokens,
+        estimated_completion_tokens=est_completion_tokens,
+        estimated_cost_usd=round(est_usd, 6),
+        estimated_cost_inr=round(est_inr, 2),
+    )
+
+
+def build_aicredits_judge_client(
+    *,
+    model: str = DEFAULT_JUDGE_MODEL,
+    dotenv_path: str | Path = ".env",
+    timeout: float = 180.0,
+    max_retries: int = 3,
+    min_request_interval: float = 0.5,
+) -> OpenAICompatibleClient:
+    """Build an OpenAICompatibleClient pointed at AICredits using AICREDITS_API_KEY."""
+    load_dotenv(dotenv_path, override=False)
+    api_key = os.environ.get("AICREDITS_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("AICREDITS_API_KEY is not set in environment or .env")
+    base_url = (
+        os.environ.get("AICREDITS_BASE_URL", AICREDITS_DEFAULT_BASE_URL).strip()
+        or AICREDITS_DEFAULT_BASE_URL
+    )
+    return OpenAICompatibleClient(
+        base_url=base_url,
+        api_key=api_key,
+        model=model,
+        timeout=timeout,
+        temperature=0.0,
+        max_retries=max_retries,
+        min_request_interval=min_request_interval,
+    )
+
+
+class LLMMergeJudge:
+    """Cloud LLM judge that adjudicates two-stage merge candidates using the frozen prompt."""
+
+    def __init__(
+        self,
+        client: LLMClient | Callable[..., str] | None = None,
+        *,
+        model_name: str = DEFAULT_JUDGE_MODEL,
+        batch_size: int = 10,
+        system_prompt: str = FROZEN_MERGE_JUDGE_SYSTEM_PROMPT,
+        inter_batch_sleep: float = 0.25,
+        cache_path: str | Path | None = None,
+        client_factory: Callable[[], LLMClient] | None = None,
+    ) -> None:
+        if batch_size <= 0:
+            raise ValueError("batch_size must be positive")
+        if client is not None and not isinstance(client, LLMClient):
+            client = CallableLLMClient(client)
+        self._client: LLMClient | None = client
+        self._client_factory = client_factory
+        self.model_name = model_name
+        self.batch_size = batch_size
+        self.system_prompt = system_prompt
+        self.inter_batch_sleep = max(0.0, float(inter_batch_sleep))
+        self.cache_path = Path(cache_path) if cache_path is not None else None
+
+    def _get_client(self) -> LLMClient:
+        if self._client is None:
+            self._client = (
+                self._client_factory()
+                if self._client_factory is not None
+                else build_aicredits_judge_client(model=self.model_name)
+            )
+        return self._client
+
+    def adjudicate(
+        self,
+        candidates: Sequence[MergeProposal],
+        sentence_lookup: dict[str, str],
+        *,
+        progress_fn: Callable[[str], None] | None = None,
+        cache_path: str | Path | None = None,
+    ) -> tuple[list[JudgeCandidateDecision], dict[str, Any]]:
+        """Evaluate every candidate pair via the frozen judge prompt with optional disk checkpointing."""
+        if not candidates:
+            return [], {
+                "model": self.model_name,
+                "http_calls": 0,
+                "retries": 0,
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "elapsed_sec": 0.0,
+            }
+
+        eff_cache = Path(cache_path) if cache_path is not None else self.cache_path
+        cache: dict[str, Any]
+        if eff_cache is not None and eff_cache.exists():
+            loaded = json.loads(eff_cache.read_text(encoding="utf-8"))
+            if loaded.get("model") == self.model_name:
+                cache = loaded
+            else:
+                cache = {"model": self.model_name, "decisions": {}, "elapsed_sec": 0.0}
+        else:
+            cache = {"model": self.model_name, "decisions": {}, "elapsed_sec": 0.0}
+
+        cached_decisions: dict[str, dict[str, Any]] = cache.setdefault("decisions", {})
+        payload_items = _build_judge_payload_items(candidates, sentence_lookup)
+        pair_meta: dict[str, tuple[MergeProposal, dict[str, str]]] = {}
+        pending: list[tuple[MergeProposal, dict[str, str]]] = []
+        for prop, item in zip(candidates, payload_items):
+            key = _proposal_cache_key(prop)
+            pair_meta[item["id"]] = (prop, item)
+            if key not in cached_decisions:
+                pending.append((prop, item))
+
+        client = self._get_client() if pending else None
+        calls_before = getattr(client, "call_count", 0) if client is not None else 0
+        retries_before = getattr(client, "retry_count", 0) if client is not None else 0
+        pt_before = getattr(client, "total_prompt_tokens", 0) if client is not None else 0
+        ct_before = getattr(client, "total_completion_tokens", 0) if client is not None else 0
+
+        t_start = time.perf_counter()
+        total_batches = (len(pending) + self.batch_size - 1) // self.batch_size
+        for b_idx, start in enumerate(range(0, len(pending), self.batch_size), start=1):
+            chunk = pending[start : start + self.batch_size]
+            batch_items = [item for _, item in chunk]
+            expected_ids = [item["id"] for item in batch_items]
+            if progress_fn is not None:
+                progress_fn(
+                    f"[judge:{self.model_name}] batch {b_idx}/{total_batches} "
+                    f"({expected_ids[0]}..{expected_ids[-1]})..."
+                )
+            prompt = format_judge_batch_prompt(batch_items)
+            assert client is not None
+            if hasattr(client, "complete_with_metadata"):
+                resp = client.complete_with_metadata(prompt, system_prompt=self.system_prompt)  # type: ignore[attr-defined]
+                raw = resp.content
+            else:
+                raw = client.complete(prompt, system_prompt=self.system_prompt)
+
+            parsed = parse_judge_batch_response(raw, expected_ids=expected_ids)
+            for pid, verdict in parsed.items():
+                prop, item = pair_meta[pid]
+                key = _proposal_cache_key(prop)
+                cached_decisions[key] = {
+                    "source_id": prop.source_id,
+                    "target_id": prop.target_id,
+                    "source_label": prop.source_label,
+                    "target_label": prop.target_label,
+                    "same_concept": bool(verdict["same_concept"]),
+                    "reason": verdict["reason"],
+                }
+
+            if eff_cache is not None:
+                eff_cache.parent.mkdir(parents=True, exist_ok=True)
+                eff_cache.write_text(json.dumps(cache, indent=2), encoding="utf-8")
+
+            if self.inter_batch_sleep > 0 and (start + self.batch_size) < len(pending):
+                time.sleep(self.inter_batch_sleep)
+
+        run_elapsed = round(time.perf_counter() - t_start, 2)
+        if eff_cache is not None and pending:
+            cache["elapsed_sec"] = round(float(cache.get("elapsed_sec", 0.0)) + run_elapsed, 2)
+            eff_cache.write_text(json.dumps(cache, indent=2), encoding="utf-8")
+
+        decisions: list[JudgeCandidateDecision] = []
+        for prop, item in zip(candidates, payload_items):
+            rec = cached_decisions[_proposal_cache_key(prop)]
+            decisions.append(
+                JudgeCandidateDecision(
+                    pair_id=item["id"],
+                    proposal=prop,
+                    sentence_a=item["sentence_a"],
+                    sentence_b=item["sentence_b"],
+                    same_concept=bool(rec["same_concept"]),
+                    reason=str(rec["reason"]),
+                )
+            )
+
+        usage = {
+            "model": self.model_name,
+            "candidates_total": len(candidates),
+            "candidates_queried": len(pending),
+            "candidates_cached": len(candidates) - len(pending),
+            "http_calls": (getattr(client, "call_count", 0) - calls_before) if client is not None else 0,
+            "retries": (getattr(client, "retry_count", 0) - retries_before) if client is not None else 0,
+            "prompt_tokens": (getattr(client, "total_prompt_tokens", 0) - pt_before) if client is not None else 0,
+            "completion_tokens": (getattr(client, "total_completion_tokens", 0) - ct_before) if client is not None else 0,
+            "elapsed_sec": run_elapsed,
+        }
+        return decisions, usage
+
+
 class EntityMerger:
     """Proposes and optionally applies high-precision concept node merges."""
 
@@ -704,6 +1308,7 @@ class EntityMerger:
         threshold: float = 0.85,
         verifier: PairScorer | Callable[[str, str], float] | None = None,
         verifier_threshold: float | None = None,
+        judge: MergeJudge | None = None,
     ) -> None:
         if not isinstance(scorer, PairScorer):
             scorer = CallablePairScorer(scorer)
@@ -717,27 +1322,46 @@ class EntityMerger:
             if verifier_threshold is not None
             else (0.85 if verifier is not None else None)
         )
+        self.judge: MergeJudge | None = judge
 
-    def propose_merges(
+    def _stage1_block(
         self,
         graph: KnowledgeGraph,
-        *,
-        threshold: float | None = None,
-        verifier_threshold: float | None = None,
-        candidate_pairs: Iterable[tuple[str, str]] | None = None,
-        drop_self_loops: bool = True,
-    ) -> list[MergeProposal]:
-        """Dry-run: score candidate pairs (and optional stage-2 verifier) without mutating graph."""
-        cutoff = self.threshold if threshold is None else float(threshold)
-        node_ids = sorted(graph.nodes.keys())
-        if len(node_ids) < 2:
-            return []
+        node_ids: list[str],
+        cutoff: float,
+        candidate_pairs: Iterable[tuple[str, str]] | None,
+    ) -> tuple[int, list[tuple[tuple[str, str], tuple[str, str], float]]]:
+        n = len(node_ids)
+        if candidate_pairs is None and hasattr(self.scorer, "encode_labels") and callable(
+            self.scorer.encode_labels  # type: ignore[attr-defined]
+        ):
+            import numpy as np
+
+            labels = [graph.nodes[nid].label for nid in node_ids]
+            emb = self.scorer.encode_labels(labels)  # type: ignore[attr-defined]
+            total_pairs = n * (n - 1) // 2
+            candidates: list[tuple[tuple[str, str], tuple[str, str], float]] = []
+            block_size = 1024
+            for start in range(0, n, block_size):
+                end = min(n, start + block_size)
+                sims = emb[start:end] @ emb.T
+                rows, cols = np.where(sims >= cutoff)
+                for local_r, col_j in zip(rows.tolist(), cols.tolist()):
+                    row_i = start + local_r
+                    if col_j <= row_i:
+                        continue
+                    id_a, id_b = node_ids[row_i], node_ids[col_j]
+                    candidates.append(
+                        ((id_a, id_b), (labels[row_i], labels[col_j]), float(sims[local_r, col_j]))
+                    )
+            candidates.sort(key=lambda item: item[0])
+            return total_pairs, candidates
 
         if candidate_pairs is None:
             raw_pairs = [
                 (node_ids[i], node_ids[j])
-                for i in range(len(node_ids))
-                for j in range(i + 1, len(node_ids))
+                for i in range(n)
+                for j in range(i + 1, n)
             ]
         else:
             seen_pair_keys: set[tuple[str, str]] = set()
@@ -752,20 +1376,38 @@ class EntityMerger:
                         raw_pairs.append(pk)
 
         if not raw_pairs:
-            return []
+            return 0, []
 
         label_pairs = [
             (graph.nodes[a].label, graph.nodes[b].label) for a, b in raw_pairs
         ]
         stage1_scores = self.scorer.score_pairs(label_pairs)
+        candidates = [
+            (pair_ids, labels, float(s1))
+            for pair_ids, labels, s1 in zip(raw_pairs, label_pairs, stage1_scores)
+            if s1 >= cutoff
+        ]
+        return len(raw_pairs), candidates
 
-        candidates: list[tuple[tuple[str, str], tuple[str, str], float]] = []
-        for pair_ids, labels, s1 in zip(raw_pairs, label_pairs, stage1_scores):
-            if s1 >= cutoff:
-                candidates.append((pair_ids, labels, float(s1)))
+    def filter_candidates_with_stats(
+        self,
+        graph: KnowledgeGraph,
+        *,
+        threshold: float | None = None,
+        verifier_threshold: float | None = None,
+        candidate_pairs: Iterable[tuple[str, str]] | None = None,
+        drop_self_loops: bool = True,
+    ) -> tuple[int, int, list[MergeProposal]]:
+        """Run only the local bi-encoder + cross-encoder filter (zero LLM judge calls)."""
+        cutoff = self.threshold if threshold is None else float(threshold)
+        node_ids = sorted(graph.nodes.keys())
+        if len(node_ids) < 2:
+            return 0, 0, []
 
+        total_pairs, candidates = self._stage1_block(graph, node_ids, cutoff, candidate_pairs)
+        stage1_count = len(candidates)
         if not candidates:
-            return []
+            return total_pairs, 0, []
 
         if self.verifier is not None:
             v_cutoff = (
@@ -775,16 +1417,18 @@ class EntityMerger:
             )
             assert v_cutoff is not None
             stage2_scores = self.verifier.score_pairs([c[1] for c in candidates])
-            verified = [
-                (pair_ids, s2, s1)
+            verified: list[tuple[tuple[str, str], float, float | None, float | None]] = [
+                (pair_ids, float(s2), float(s1), float(s2))
                 for (pair_ids, _labels, s1), s2 in zip(candidates, stage2_scores)
                 if s2 >= v_cutoff
             ]
         else:
-            verified = [(pair_ids, s1, None) for pair_ids, _labels, s1 in candidates]
+            verified = [
+                (pair_ids, float(s1), None, None) for pair_ids, _labels, s1 in candidates
+            ]
 
         proposals: list[MergeProposal] = []
-        for (id_a, id_b), final_score, s1_score in verified:
+        for (id_a, id_b), final_score, s1_score, s2_score in verified:
             # Keep the higher-degree (or lexicographically first) node as surviving target
             deg_a = len(graph.neighbors(id_a))
             deg_b = len(graph.neighbors(id_b))
@@ -802,15 +1446,172 @@ class EntityMerger:
                     target_id=target_id,
                     source_label=graph.nodes[source_id].label,
                     target_label=graph.nodes[target_id].label,
-                    score=float(final_score),
+                    score=final_score,
                     stage1_score=s1_score,
                     would_drop_self_loops=self_loops,
                     conflict_previews=conflict_notes,
+                    stage2_score=s2_score,
                 )
             )
 
         proposals.sort(key=lambda p: (-p.score, p.source_id, p.target_id))
+        return total_pairs, stage1_count, proposals
+
+    def filter_candidates(
+        self,
+        graph: KnowledgeGraph,
+        *,
+        threshold: float | None = None,
+        verifier_threshold: float | None = None,
+        candidate_pairs: Iterable[tuple[str, str]] | None = None,
+        drop_self_loops: bool = True,
+    ) -> list[MergeProposal]:
+        """Dry-run local stage-1 / stage-2 candidate filter without calling the LLM judge."""
+        _, _, proposals = self.filter_candidates_with_stats(
+            graph,
+            threshold=threshold,
+            verifier_threshold=verifier_threshold,
+            candidate_pairs=candidate_pairs,
+            drop_self_loops=drop_self_loops,
+        )
         return proposals
+
+    def propose_merges_detailed(
+        self,
+        graph: KnowledgeGraph,
+        *,
+        threshold: float | None = None,
+        verifier_threshold: float | None = None,
+        candidate_pairs: Iterable[tuple[str, str]] | None = None,
+        drop_self_loops: bool = True,
+        source_sentence_lookup: dict[str, str] | None = None,
+        corpus_dir: str | Path | None = None,
+        use_judge: bool = True,
+        judge_cache_path: str | Path | None = None,
+        judge_progress_fn: Callable[[str], None] | None = None,
+    ) -> MergePipelineResult:
+        """Dry-run candidate filtering and optional cloud judge verification without mutating graph."""
+        total_pairs, stage1_count, candidates = self.filter_candidates_with_stats(
+            graph,
+            threshold=threshold,
+            verifier_threshold=verifier_threshold,
+            candidate_pairs=candidate_pairs,
+            drop_self_loops=drop_self_loops,
+        )
+
+        if self.judge is None or not use_judge:
+            return MergePipelineResult(
+                total_node_pairs=total_pairs,
+                stage1_survivors=stage1_count,
+                stage2_candidates=candidates,
+                accepted_proposals=list(candidates),
+                rejected_candidates=[],
+                judged_decisions=[],
+                cost_estimate=None,
+                judge_usage={},
+            )
+
+        lookup = (
+            source_sentence_lookup
+            if source_sentence_lookup is not None
+            else build_node_source_sentence_lookup(graph, corpus_dir=corpus_dir)
+        )
+        cost_estimate = estimate_judge_cost(
+            candidates,
+            lookup,
+            total_node_pairs=total_pairs,
+            stage1_survivors=stage1_count,
+            batch_size=self.judge.batch_size,
+            system_prompt=self.judge.system_prompt,
+        )
+        if not candidates:
+            return MergePipelineResult(
+                total_node_pairs=total_pairs,
+                stage1_survivors=stage1_count,
+                stage2_candidates=[],
+                accepted_proposals=[],
+                rejected_candidates=[],
+                judged_decisions=[],
+                cost_estimate=cost_estimate,
+                judge_usage={
+                    "model": self.judge.model_name,
+                    "candidates_total": 0,
+                    "candidates_queried": 0,
+                    "candidates_cached": 0,
+                    "http_calls": 0,
+                    "retries": 0,
+                    "prompt_tokens": 0,
+                    "completion_tokens": 0,
+                    "elapsed_sec": 0.0,
+                },
+            )
+
+        decisions, usage = self.judge.adjudicate(
+            candidates,
+            lookup,
+            progress_fn=judge_progress_fn,
+            cache_path=judge_cache_path,
+        )
+        accepted: list[MergeProposal] = []
+        rejected: list[JudgeCandidateDecision] = []
+        for dec in decisions:
+            prop = dec.proposal
+            judged_prop = MergeProposal(
+                source_id=prop.source_id,
+                target_id=prop.target_id,
+                source_label=prop.source_label,
+                target_label=prop.target_label,
+                score=prop.score,
+                stage1_score=prop.stage1_score,
+                would_drop_self_loops=list(prop.would_drop_self_loops),
+                conflict_previews=list(prop.conflict_previews),
+                stage2_score=prop.stage2_score,
+                judge_verdict=dec.same_concept,
+                judge_reason=dec.reason,
+            )
+            if dec.same_concept:
+                accepted.append(judged_prop)
+            else:
+                rejected.append(dec)
+
+        return MergePipelineResult(
+            total_node_pairs=total_pairs,
+            stage1_survivors=stage1_count,
+            stage2_candidates=candidates,
+            accepted_proposals=accepted,
+            rejected_candidates=rejected,
+            judged_decisions=decisions,
+            cost_estimate=cost_estimate,
+            judge_usage=usage,
+        )
+
+    def propose_merges(
+        self,
+        graph: KnowledgeGraph,
+        *,
+        threshold: float | None = None,
+        verifier_threshold: float | None = None,
+        candidate_pairs: Iterable[tuple[str, str]] | None = None,
+        drop_self_loops: bool = True,
+        source_sentence_lookup: dict[str, str] | None = None,
+        corpus_dir: str | Path | None = None,
+        use_judge: bool = True,
+        judge_cache_path: str | Path | None = None,
+        judge_progress_fn: Callable[[str], None] | None = None,
+    ) -> list[MergeProposal]:
+        """Dry-run: score candidate pairs (and optional stage-2 verifier / judge) without mutating graph."""
+        return self.propose_merges_detailed(
+            graph,
+            threshold=threshold,
+            verifier_threshold=verifier_threshold,
+            candidate_pairs=candidate_pairs,
+            drop_self_loops=drop_self_loops,
+            source_sentence_lookup=source_sentence_lookup,
+            corpus_dir=corpus_dir,
+            use_judge=use_judge,
+            judge_cache_path=judge_cache_path,
+            judge_progress_fn=judge_progress_fn,
+        ).accepted_proposals
 
     def apply_merges(
         self,
@@ -825,15 +1626,61 @@ class EntityMerger:
                 continue
             if prop.source_id == prop.target_id:
                 continue
+            reason = (
+                f"design_b_judge: {prop.judge_reason}"
+                if prop.judge_reason
+                else "entity_merger"
+            )
             rec = graph.merge_nodes(
                 prop.source_id,
                 prop.target_id,
                 score=prop.score,
-                reason="entity_merger",
+                reason=reason,
                 drop_self_loops=drop_self_loops,
             )
             applied.append(rec)
         return applied
+
+
+def build_design_b_merger(
+    *,
+    bi_model_path: str = DEFAULT_DESIGN_B_BI_MODEL,
+    ce_model_path: str = DEFAULT_DESIGN_B_CE_MODEL,
+    stage1_threshold: float = DEFAULT_DESIGN_B_STAGE1_THRESHOLD,
+    stage2_threshold: float = DEFAULT_DESIGN_B_STAGE2_THRESHOLD,
+    judge_model: str = DEFAULT_JUDGE_MODEL,
+    judge_client: LLMClient | Callable[..., str] | None = None,
+    judge_batch_size: int = 10,
+    judge_cache_path: str | Path | None = None,
+    batch_size: int = 256,
+    device: str | None = None,
+) -> EntityMerger:
+    """Construct the Design B EntityMerger: 0.55 MPNet -> 0.20 CrossEncoder -> DeepSeek judge."""
+    bi_scorer = SentenceTransformerScorer(
+        bi_model_path, batch_size=batch_size, device=device
+    )
+    bi_scorer.model.max_seq_length = 32
+    ce_verifier = CrossEncoderScorer(
+        ce_model_path, batch_size=batch_size, device=device
+    )
+    judge = LLMMergeJudge(
+        client=judge_client,
+        model_name=judge_model,
+        batch_size=judge_batch_size,
+        cache_path=judge_cache_path,
+        client_factory=(
+            None
+            if judge_client is not None
+            else (lambda: build_aicredits_judge_client(model=judge_model))
+        ),
+    )
+    return EntityMerger(
+        scorer=bi_scorer,
+        threshold=stage1_threshold,
+        verifier=ce_verifier,
+        verifier_threshold=stage2_threshold,
+        judge=judge,
+    )
 
 
 def export_unlabelled_graph_pairs(

@@ -26,7 +26,11 @@ from jarvis.llm import (
     auto_detect_llm_client,
     load_dotenv,
 )
-from jarvis.merging import export_mixed_unlabelled_pairs
+from jarvis.merging import (
+    build_node_source_sentence_lookup as _shared_build_node_source_sentence_lookup,
+    export_mixed_unlabelled_pairs,
+    split_sentences,
+)
 from jarvis.models import Triple
 
 DEFAULT_CORPUS_DIR = Path("data/corpus")
@@ -358,22 +362,7 @@ _STOPWORDS = frozenset(
 
 def split_chunk_sentences(text: str) -> list[str]:
     """Split chunk text into readable sentences/lines without tearing common abbreviations."""
-    sentences: list[str] = []
-    for para in re.split(r"\n+", text):
-        cleaned_para = para.strip()
-        if not cleaned_para:
-            continue
-        start = 0
-        for match in _SENTENCE_BREAK_RE.finditer(cleaned_para):
-            end = match.end()
-            piece = cleaned_para[start:end].strip()
-            if piece:
-                sentences.append(piece)
-            start = end
-        tail = cleaned_para[start:].strip()
-        if tail:
-            sentences.append(tail)
-    return sentences
+    return split_sentences(text)
 
 
 def find_best_source_sentence(triple: Triple, sentences: list[str]) -> str:
@@ -901,71 +890,12 @@ def build_node_source_sentence_lookup(
     max_paragraphs: int = DEFAULT_SUBCHUNK_PARAGRAPHS,
 ) -> dict[str, str]:
     """Find the best verbatim source sentence for every node from its incident edge chunks."""
-    chunks_by_cid: dict[str, ChunkItem] = {}
-    if corpus_dir.exists():
-        for file_path in list_corpus_files(corpus_dir):
-            for item in build_article_chunks(
-                file_path, max_chars=max_chars, max_paragraphs=max_paragraphs
-            ):
-                chunks_by_cid[item.canonical_id] = item
-
-    sentences_cache: dict[str, list[str]] = {}
-    node_sources: dict[str, list[str]] = {nid: [] for nid in graph.nodes}
-    seen_per_node: dict[str, set[str]] = {nid: set() for nid in graph.nodes}
-
-    for edge in graph.edges.values():
-        for src in edge.source_texts:
-            if not src:
-                continue
-            for end_id in (edge.source, edge.target):
-                if end_id in seen_per_node and src not in seen_per_node[end_id]:
-                    seen_per_node[end_id].add(src)
-                    node_sources[end_id].append(src)
-
-    lookup: dict[str, str] = {}
-    for nid, node in graph.nodes.items():
-        terms = [t.strip().lower() for t in [node.label, *sorted(node.aliases)] if t.strip()]
-        term_patterns = [
-            re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE)
-            for term in terms
-        ]
-        term_tokens = {
-            tok
-            for term in terms
-            for tok in re.findall(r"[a-z0-9]+", term)
-            if tok not in _STOPWORDS
-        }
-
-        candidate_sentences: list[str] = []
-        for src in node_sources.get(nid, []):
-            if src in chunks_by_cid:
-                if src not in sentences_cache:
-                    sentences_cache[src] = split_chunk_sentences(chunks_by_cid[src].text)
-                candidate_sentences.extend(sentences_cache[src])
-            else:
-                candidate_sentences.extend(split_chunk_sentences(src))
-
-        best_sentence = ""
-        best_score = -1.0
-        for sent in candidate_sentences:
-            lower = sent.lower()
-            exact_word = any(pat.search(sent) for pat in term_patterns)
-            substr_hit = any(term in lower for term in terms)
-            sent_tokens = set(re.findall(r"[a-z0-9]+", lower))
-            overlap = (
-                len(term_tokens & sent_tokens) / len(term_tokens) if term_tokens else 0.0
-            )
-            score = (10.0 if exact_word else 0.0) + (6.0 if substr_hit else 0.0) + (3.0 * overlap)
-            if len(sent) >= 25:
-                score += 0.25
-            if score > best_score or (score == best_score and len(sent) > len(best_sentence)):
-                best_score = score
-                best_sentence = sent
-
-        if not best_sentence and candidate_sentences:
-            best_sentence = candidate_sentences[0]
-        lookup[nid] = best_sentence
-    return lookup
+    return _shared_build_node_source_sentence_lookup(
+        graph,
+        corpus_dir=corpus_dir,
+        max_chars=max_chars,
+        max_paragraphs=max_paragraphs,
+    )
 
 
 DEFAULT_EXPORT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
