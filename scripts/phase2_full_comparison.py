@@ -45,8 +45,9 @@ CROSS_ENCODER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 PRECISION_FLOOR = 0.90
 SEED = 42
 BI_EPOCHS = 2
-CE_EPOCHS = 2
+CE_EPOCHS = 4
 LR = 2e-5
+CE_LR = 3e-5
 MAX_SEQ_LEN = 32
 
 STATE_PATH = Path("data/phase2/full_comparison_state.json")
@@ -406,7 +407,8 @@ def run_stage2(train_pairs: list[LabeledPair], val_pairs: list[LabeledPair], sta
     neg_scored = [
         (s, p) for p, s in zip(train_pairs, train_bi_scores) if p.label == 0
     ]
-    # Keep ALL train antonyms plus the highest-scoring bi-encoder false-positive negatives (up to 2x positives)
+    # Keep ALL train antonyms (upsampled 8x so antonyms are not drowned 70:1)
+    # plus top Stage-1 bi-encoder false-positive hypernyms/siblings from train ONLY
     antonyms = [p for _, p in neg_scored if p.relation_type == "antonym"]
     non_ant_sorted = [
         p for _, p in sorted(
@@ -414,14 +416,16 @@ def run_stage2(train_pairs: list[LabeledPair], val_pairs: list[LabeledPair], sta
             key=lambda x: -x[0],
         )
     ]
+    antonyms_upsampled = antonyms * 8
     max_neg_for_ce = 2 * len(pos_train)
-    needed_non_ant = max(0, max_neg_for_ce - len(antonyms))
-    hard_neg_train = antonyms + non_ant_sorted[:needed_non_ant]
+    needed_non_ant = max(0, max_neg_for_ce - len(antonyms_upsampled))
+    hard_neg_train = antonyms_upsampled + non_ant_sorted[:needed_non_ant]
     ce_train_pairs = pos_train + hard_neg_train
     print(
         f"Cross-Encoder train set (from train ONLY): {len(ce_train_pairs)} pairs "
         f"({len(pos_train)} pos, {len(hard_neg_train)} hard negs: "
-        f"{len(antonyms)} ant + {min(needed_non_ant, len(non_ant_sorted))} top Stage-1 FPs)",
+        f"{len(antonyms)}x8={len(antonyms_upsampled)} ant + "
+        f"{min(needed_non_ant, len(non_ant_sorted))} top Stage-1 FPs)",
         flush=True,
     )
 
@@ -457,7 +461,7 @@ def run_stage2(train_pairs: list[LabeledPair], val_pairs: list[LabeledPair], sta
     # 2. Fine-tune Cross-Encoder on mined train pairs and evaluate on val per epoch
     set_seed(SEED)
     ce = CrossEncoder(CROSS_ENCODER_MODEL, num_labels=1, local_files_only=True)
-    optimizer = torch.optim.AdamW(ce.model.parameters(), lr=LR, weight_decay=0.01)
+    optimizer = torch.optim.AdamW(ce.model.parameters(), lr=CE_LR, weight_decay=0.01)
     bs = 256
     total_steps = max(1, math.ceil(len(ce_train_pairs) / bs) * CE_EPOCHS)
     warmup_steps = max(1, int(0.1 * total_steps))
@@ -561,7 +565,8 @@ def run_stage2(train_pairs: list[LabeledPair], val_pairs: list[LabeledPair], sta
         "total": len(ce_train_pairs),
         "positive": len(pos_train),
         "negative": len(hard_neg_train),
-        "antonyms": len(antonyms),
+        "antonyms_unique": len(antonyms),
+        "antonyms_upsampled": len(antonyms_upsampled),
     }
     state["stage2_ce_candidates"] = ce_candidates
     state["selected_two_stage"] = best_ce
