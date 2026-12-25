@@ -1,7 +1,9 @@
-"""In-memory weighted typed knowledge graph with dirty tracking, lifecycle, and persistence hooks."""
+"""In-memory weighted typed knowledge graph with dirty tracking, lifecycle, merging, and persistence hooks."""
 
 from __future__ import annotations
 
+import copy
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -11,6 +13,7 @@ from .models import (
     ConceptNode,
     ContradictionRecord,
     KnowledgeEdge,
+    MergeRecord,
     Triple,
     clamp_unit,
     normalize_concept,
@@ -57,6 +60,64 @@ VALID_CONTRADICTION_POLICIES: frozenset[str] = frozenset(
 )
 
 
+def _snapshot_node(node: ConceptNode) -> dict[str, Any]:
+    return {
+        "id": node.id,
+        "label": node.label,
+        "aliases": sorted(node.aliases),
+        "created_at": float(node.created_at),
+        "updated_at": float(node.updated_at),
+        "access_count": int(node.access_count),
+        "metadata": copy.deepcopy(node.metadata),
+    }
+
+
+def _node_from_snapshot(snap: dict[str, Any]) -> ConceptNode:
+    return ConceptNode(
+        id=str(snap["id"]),
+        label=str(snap["label"]),
+        aliases=set(snap.get("aliases", ())),
+        created_at=float(snap["created_at"]),
+        updated_at=float(snap["updated_at"]),
+        access_count=int(snap.get("access_count", 0)),
+        metadata=copy.deepcopy(snap.get("metadata", {})),
+    )
+
+
+def _snapshot_edge(edge: KnowledgeEdge) -> dict[str, Any]:
+    return {
+        "source": edge.source,
+        "relation": edge.relation,
+        "target": edge.target,
+        "weight": float(edge.weight),
+        "confidence": float(edge.confidence),
+        "reinforcement_count": int(edge.reinforcement_count),
+        "created_at": float(edge.created_at),
+        "updated_at": float(edge.updated_at),
+        "last_accessed": float(edge.last_accessed),
+        "source_texts": list(edge.source_texts),
+        "contradiction_count": int(edge.contradiction_count),
+        "metadata": copy.deepcopy(edge.metadata),
+    }
+
+
+def _edge_from_snapshot(snap: dict[str, Any]) -> KnowledgeEdge:
+    return KnowledgeEdge(
+        source=str(snap["source"]),
+        relation=str(snap["relation"]),
+        target=str(snap["target"]),
+        weight=float(snap["weight"]),
+        confidence=float(snap["confidence"]),
+        reinforcement_count=int(snap.get("reinforcement_count", 1)),
+        created_at=float(snap["created_at"]),
+        updated_at=float(snap["updated_at"]),
+        last_accessed=float(snap["last_accessed"]),
+        source_texts=list(snap.get("source_texts", ())),
+        contradiction_count=int(snap.get("contradiction_count", 0)),
+        metadata=copy.deepcopy(snap.get("metadata", {})),
+    )
+
+
 @dataclass
 class GraphConfig:
     """Hyperparameters controlling edge weights, decay, pruning, and conflicts."""
@@ -94,6 +155,7 @@ class KnowledgeGraph:
         self.nodes: dict[str, ConceptNode] = {}
         self.edges: dict[tuple[str, str, str], KnowledgeEdge] = {}
         self.contradictions: list[ContradictionRecord] = []
+        self.merge_history: list[MergeRecord] = []
         self._outgoing: dict[str, set[tuple[str, str, str]]] = {}
         self._incoming: dict[str, set[tuple[str, str, str]]] = {}
         self._alias_index: dict[str, str] = {}
@@ -103,6 +165,8 @@ class KnowledgeGraph:
         self._deleted_nodes: set[str] = set()
         self._dirty_edges: set[tuple[str, str, str]] = set()
         self._deleted_edges: set[tuple[str, str, str]] = set()
+        self._dirty_merges: set[str] = set()
+        self._deleted_contradiction_merge_ids: set[str] = set()
         self._persisted_contradiction_count: int = 0
         self._config_dirty: bool = True
         self._sync_origin: str | None = None
@@ -115,19 +179,23 @@ class KnowledgeGraph:
             or bool(self._deleted_nodes)
             or bool(self._dirty_edges)
             or bool(self._deleted_edges)
+            or bool(self._dirty_merges)
+            or bool(self._deleted_contradiction_merge_ids)
             or self._config_dirty
             or len(self.contradictions) > self._persisted_contradiction_count
         )
 
     @property
     def dirty_count(self) -> int:
-        """Number of unpersisted node, edge, and contradiction mutations."""
+        """Number of unpersisted node, edge, merge, and contradiction mutations."""
         new_contradictions = max(0, len(self.contradictions) - self._persisted_contradiction_count)
         return (
             len(self._dirty_nodes)
             + len(self._deleted_nodes)
             + len(self._dirty_edges)
             + len(self._deleted_edges)
+            + len(self._dirty_merges)
+            + len(self._deleted_contradiction_merge_ids)
             + new_contradictions
         )
 
@@ -137,6 +205,8 @@ class KnowledgeGraph:
         self._deleted_nodes.clear()
         self._dirty_edges.clear()
         self._deleted_edges.clear()
+        self._dirty_merges.clear()
+        self._deleted_contradiction_merge_ids.clear()
         self._persisted_contradiction_count = len(self.contradictions)
         self._config_dirty = False
         if sync_origin is not None:
@@ -158,22 +228,34 @@ class KnowledgeGraph:
         self._dirty_edges.discard(key)
         self._deleted_edges.add(key)
 
-    def restore_node(self, node: ConceptNode) -> None:
-        """Insert a preconstructed node during storage load without marking it dirty."""
-        self.nodes[node.id] = node
-        self._outgoing.setdefault(node.id, set())
-        self._incoming.setdefault(node.id, set())
+    def _reindex_node_aliases(self, node: ConceptNode) -> None:
         self._alias_index[node.id] = node.id
         for alias in node.aliases:
             alias_id = normalize_concept(alias)
             if alias_id:
                 self._alias_index[alias_id] = node.id
 
+    def _clear_aliases_for(self, *node_ids: str) -> None:
+        targets = set(node_ids)
+        for alias_key in [k for k, v in self._alias_index.items() if k in targets or v in targets]:
+            self._alias_index.pop(alias_key, None)
+
+    def restore_node(self, node: ConceptNode) -> None:
+        """Insert a preconstructed node during storage load without marking it dirty."""
+        self.nodes[node.id] = node
+        self._outgoing.setdefault(node.id, set())
+        self._incoming.setdefault(node.id, set())
+        self._reindex_node_aliases(node)
+
     def restore_edge(self, edge: KnowledgeEdge) -> None:
         """Insert a preconstructed edge during storage load without marking it dirty."""
         self.edges[edge.key] = edge
         self._outgoing.setdefault(edge.source, set()).add(edge.key)
         self._incoming.setdefault(edge.target, set()).add(edge.key)
+
+    def restore_merge(self, record: MergeRecord) -> None:
+        """Append a preconstructed MergeRecord during storage load."""
+        self.merge_history.append(record)
 
     def add_node(
         self,
@@ -189,7 +271,8 @@ class KnowledgeGraph:
             raise ValueError("Concept label cannot be empty")
 
         display = " ".join(label.strip().split())
-        node = self.nodes.get(node_id)
+        resolved_id = self._alias_index.get(node_id, node_id)
+        node = self.nodes.get(resolved_id)
         if node is None:
             node = ConceptNode(
                 id=node_id,
@@ -200,20 +283,22 @@ class KnowledgeGraph:
             self.nodes[node_id] = node
             self._outgoing.setdefault(node_id, set())
             self._incoming.setdefault(node_id, set())
+            resolved_id = node_id
         else:
             node.updated_at = ts
 
         node.register_alias(display)
-        self._alias_index[node_id] = node_id
+        self._alias_index[node_id] = resolved_id
+        self._alias_index[resolved_id] = resolved_id
         if aliases:
             for alias in aliases:
                 alias_id = normalize_concept(alias)
                 if alias_id:
                     node.register_alias(alias)
-                    self._alias_index[alias_id] = node_id
+                    self._alias_index[alias_id] = resolved_id
         if metadata:
             node.metadata.update(metadata)
-        self._mark_node_dirty(node_id)
+        self._mark_node_dirty(resolved_id)
         return node
 
     def record_node_access(
@@ -271,6 +356,7 @@ class KnowledgeGraph:
         reason: str,
         incoming_strength: float,
         ts: float,
+        merge_id: str | None = None,
     ) -> tuple[bool, ContradictionRecord]:
         """Resolve a conflict against one existing edge according to policy."""
         policy = self.config.contradiction_policy
@@ -286,6 +372,7 @@ class KnowledgeGraph:
                 reason=reason,
                 resolution="kept_both",
                 timestamp=ts,
+                merge_id=merge_id,
             )
             return True, record
 
@@ -297,6 +384,7 @@ class KnowledgeGraph:
                 reason=reason,
                 resolution="superseded_existing",
                 timestamp=ts,
+                merge_id=merge_id,
             )
             return True, record
 
@@ -314,6 +402,7 @@ class KnowledgeGraph:
                 reason=reason,
                 resolution=resolution,
                 timestamp=ts,
+                merge_id=merge_id,
             )
             return True, record
 
@@ -337,6 +426,7 @@ class KnowledgeGraph:
             reason=reason,
             resolution=resolution,
             timestamp=ts,
+            merge_id=merge_id,
         )
         return allow_incoming, record
 
@@ -482,6 +572,297 @@ class KnowledgeGraph:
             all_conflicts.extend(conflicts)
         return edges, all_conflicts
 
+    def preview_merge(
+        self,
+        source: str,
+        target: str,
+        drop_self_loops: bool = True,
+    ) -> tuple[list[tuple[str, str, str]], list[str]]:
+        """Preview self-loops and edge conflicts that merging source into target would produce."""
+        s_id = self._resolve_node_id(source)
+        t_id = self._resolve_node_id(target)
+        if s_id not in self.nodes or t_id not in self.nodes or s_id == t_id:
+            return [], []
+
+        incident_keys = sorted(self._outgoing.get(s_id, set()) | self._incoming.get(s_id, set()))
+        self_loops: list[tuple[str, str, str]] = []
+        conflict_notes: list[str] = []
+
+        for key in incident_keys:
+            edge = self.edges.get(key)
+            if edge is None:
+                continue
+            new_s = t_id if edge.source == s_id else edge.source
+            new_o = t_id if edge.target == s_id else edge.target
+            if new_s == new_o:
+                if drop_self_loops:
+                    self_loops.append(key)
+                continue
+            new_key = (new_s, edge.relation, new_o)
+            if new_key not in self.edges:
+                for existing, reason in self._find_conflicting_edges(new_s, edge.relation, new_o):
+                    conflict_notes.append(
+                        f"{reason}: {new_key} vs {existing.key}"
+                    )
+
+        return self_loops, conflict_notes
+
+    def merge_nodes(
+        self,
+        source: str,
+        target: str,
+        *,
+        score: float | None = None,
+        reason: str = "manual",
+        drop_self_loops: bool = True,
+        now: float | datetime | None = None,
+    ) -> MergeRecord:
+        """Merge source node into surviving target node and log an undoable MergeRecord."""
+        s_id = self._resolve_node_id(source)
+        t_id = self._resolve_node_id(target)
+        if s_id not in self.nodes:
+            raise KeyError(f"Source node not found: {source!r}")
+        if t_id not in self.nodes:
+            raise KeyError(f"Target node not found: {target!r}")
+        if s_id == t_id:
+            raise ValueError(f"Cannot merge node {s_id!r} into itself")
+
+        ts = to_utc_timestamp(now)
+        merge_id = uuid.uuid4().hex
+        source_node = self.nodes[s_id]
+        target_node = self.nodes[t_id]
+
+        source_node_snapshot = _snapshot_node(source_node)
+        target_node_snapshot = _snapshot_node(target_node)
+
+        removed_snapshots_map: dict[tuple[str, str, str], dict[str, Any]] = {}
+        modified_before_map: dict[tuple[str, str, str], dict[str, Any]] = {}
+        created_set: set[tuple[str, str, str]] = set()
+        self_loops_dropped: list[tuple[str, str, str]] = []
+        conflicts_detected: list[dict[str, Any]] = []
+
+        incident_keys = sorted(self._outgoing.get(s_id, set()) | self._incoming.get(s_id, set()))
+        for key in incident_keys:
+            edge = self.edges.get(key)
+            if edge is None:
+                continue
+
+            if key not in created_set and key not in removed_snapshots_map:
+                removed_snapshots_map[key] = _snapshot_edge(edge)
+            self._remove_edge(key)
+
+            new_s = t_id if edge.source == s_id else edge.source
+            new_o = t_id if edge.target == s_id else edge.target
+            new_key = (new_s, edge.relation, new_o)
+
+            if new_s == new_o and drop_self_loops:
+                self_loops_dropped.append(key)
+                continue
+
+            if new_key in self.edges:
+                existing = self.edges[new_key]
+                if new_key not in created_set and new_key not in modified_before_map:
+                    modified_before_map[new_key] = _snapshot_edge(existing)
+                self._combine_edge_into(existing, edge, ts)
+                self._mark_edge_dirty(new_key)
+                continue
+
+            # Redirected edge does not collide with an identical key; check semantic conflicts
+            conflicts = self._find_conflicting_edges(new_s, edge.relation, new_o)
+            allow_insert = True
+            synthetic = Triple(
+                subject=new_s,
+                relation=edge.relation,
+                object=new_o,
+                confidence=edge.confidence,
+                source_text=edge.source_texts[0] if edge.source_texts else "",
+            )
+            for conflicting_edge, conflict_reason in conflicts:
+                conf_key = conflicting_edge.key
+                pre_conf_snap = _snapshot_edge(conflicting_edge)
+                allow_this, rec = self._apply_conflict_to_edge(
+                    conflicting_edge,
+                    synthetic,
+                    conflict_reason,
+                    edge.weight,
+                    ts,
+                    merge_id=merge_id,
+                )
+                self.contradictions.append(rec)
+                conflicts_detected.append(
+                    {
+                        "reason": conflict_reason,
+                        "resolution": rec.resolution,
+                        "incoming_key": list(new_key),
+                        "existing_key": list(conf_key),
+                    }
+                )
+                if conf_key not in self.edges:
+                    if conf_key in created_set:
+                        created_set.discard(conf_key)
+                    else:
+                        modified_before_map.pop(conf_key, None)
+                        if conf_key not in removed_snapshots_map:
+                            removed_snapshots_map[conf_key] = pre_conf_snap
+                else:
+                    if conf_key not in created_set and conf_key not in modified_before_map:
+                        modified_before_map[conf_key] = pre_conf_snap
+                if not allow_this:
+                    allow_insert = False
+
+            if allow_insert:
+                redirected = KnowledgeEdge(
+                    source=new_s,
+                    relation=edge.relation,
+                    target=new_o,
+                    weight=edge.weight,
+                    confidence=edge.confidence,
+                    reinforcement_count=edge.reinforcement_count,
+                    created_at=edge.created_at,
+                    updated_at=ts,
+                    last_accessed=edge.last_accessed,
+                    source_texts=list(edge.source_texts),
+                    contradiction_count=edge.contradiction_count,
+                    metadata=copy.deepcopy(edge.metadata),
+                )
+                self._store_edge(redirected)
+                created_set.add(new_key)
+
+        # Merge target node aliases, access count, and metadata
+        target_node.aliases.update(source_node.aliases)
+        target_node.register_alias(source_node.label)
+        target_node.register_alias(source_node.id)
+        target_node.access_count += source_node.access_count
+        target_node.created_at = min(target_node.created_at, source_node.created_at)
+        target_node.updated_at = ts
+        for k, v in source_node.metadata.items():
+            target_node.metadata.setdefault(k, copy.deepcopy(v))
+
+        # Remove source node and update alias index
+        self.nodes.pop(s_id, None)
+        self._outgoing.pop(s_id, None)
+        self._incoming.pop(s_id, None)
+        for alias_key, target_val in list(self._alias_index.items()):
+            if target_val == s_id:
+                self._alias_index[alias_key] = t_id
+        self._reindex_node_aliases(target_node)
+        self._mark_node_deleted(s_id)
+        self._mark_node_dirty(t_id)
+
+        record = MergeRecord(
+            merge_id=merge_id,
+            source_id=s_id,
+            target_id=t_id,
+            timestamp=ts,
+            score=score,
+            reason=reason,
+            drop_self_loops=drop_self_loops,
+            reverted=False,
+            reverted_at=None,
+            source_node_snapshot=source_node_snapshot,
+            target_node_snapshot=target_node_snapshot,
+            removed_edges_snapshot=list(removed_snapshots_map.values()),
+            modified_edges_before=list(modified_before_map.values()),
+            created_edge_keys=sorted(created_set),
+            self_loops_dropped=self_loops_dropped,
+            conflicts_detected=conflicts_detected,
+        )
+        self.merge_history.append(record)
+        self._dirty_merges.add(merge_id)
+        return record
+
+    def _combine_edge_into(
+        self, existing: KnowledgeEdge, absorbed: KnowledgeEdge, ts: float
+    ) -> None:
+        existing.weight = min(self.config.max_weight, existing.weight + absorbed.weight)
+        existing.confidence = max(existing.confidence, absorbed.confidence)
+        existing.reinforcement_count += absorbed.reinforcement_count
+        existing.contradiction_count += absorbed.contradiction_count
+        existing.created_at = min(existing.created_at, absorbed.created_at)
+        existing.updated_at = ts
+        existing.last_accessed = max(existing.last_accessed, absorbed.last_accessed)
+        for src in absorbed.source_texts:
+            if src and src not in existing.source_texts:
+                existing.source_texts.append(src)
+        for k, v in absorbed.metadata.items():
+            existing.metadata.setdefault(k, copy.deepcopy(v))
+
+    def unmerge(
+        self, merge_id: str | None = None, now: float | datetime | None = None
+    ) -> MergeRecord:
+        """Revert a previously logged merge, restoring nodes, edges, and aliases."""
+        target_idx: int | None = None
+        if merge_id is None:
+            for idx in range(len(self.merge_history) - 1, -1, -1):
+                if not self.merge_history[idx].reverted:
+                    target_idx = idx
+                    break
+            if target_idx is None:
+                raise ValueError("No active merge found to revert")
+        else:
+            for idx, rec in enumerate(self.merge_history):
+                if rec.merge_id == merge_id:
+                    target_idx = idx
+                    break
+            if target_idx is None:
+                raise KeyError(f"MergeRecord not found: {merge_id!r}")
+            if self.merge_history[target_idx].reverted:
+                raise ValueError(f"Merge {merge_id!r} has already been reverted")
+
+        rec = self.merge_history[target_idx]
+        involved = {rec.source_id, rec.target_id}
+        for later in self.merge_history[target_idx + 1 :]:
+            if not later.reverted and ({later.source_id, later.target_id} & involved):
+                raise ValueError(
+                    f"Cannot revert merge {rec.merge_id!r} before reverting dependent merge {later.merge_id!r}"
+                )
+
+        ts = to_utc_timestamp(now)
+
+        # 1. Remove edges created by the merge
+        for key in rec.created_edge_keys:
+            self._remove_edge(tuple(key))
+
+        # 2. Restore exact node snapshots and alias index
+        restored_target = _node_from_snapshot(rec.target_node_snapshot)
+        restored_source = _node_from_snapshot(rec.source_node_snapshot)
+        self._clear_aliases_for(rec.source_id, rec.target_id)
+
+        self.nodes[restored_target.id] = restored_target
+        self._outgoing.setdefault(restored_target.id, set())
+        self._incoming.setdefault(restored_target.id, set())
+        self._reindex_node_aliases(restored_target)
+        self._mark_node_dirty(restored_target.id)
+
+        self.nodes[restored_source.id] = restored_source
+        self._outgoing.setdefault(restored_source.id, set())
+        self._incoming.setdefault(restored_source.id, set())
+        self._reindex_node_aliases(restored_source)
+        self._mark_node_dirty(restored_source.id)
+
+        # 3. Restore modified existing edges and removed edges
+        for snap in rec.modified_edges_before:
+            self._store_edge(_edge_from_snapshot(snap))
+        for snap in rec.removed_edges_snapshot:
+            self._store_edge(_edge_from_snapshot(snap))
+
+        # 4. Clean up contradictions introduced specifically by this merge
+        persisted_removed = sum(
+            1
+            for idx, c in enumerate(self.contradictions)
+            if c.merge_id == rec.merge_id and idx < self._persisted_contradiction_count
+        )
+        before_count = len(self.contradictions)
+        self.contradictions = [c for c in self.contradictions if c.merge_id != rec.merge_id]
+        if len(self.contradictions) < before_count:
+            self._persisted_contradiction_count -= persisted_removed
+            self._deleted_contradiction_merge_ids.add(rec.merge_id)
+
+        rec.reverted = True
+        rec.reverted_at = ts
+        self._dirty_merges.add(rec.merge_id)
+        return rec
+
     def reinforce_edge(
         self,
         key: tuple[str, str, str],
@@ -582,11 +963,7 @@ class KnowledgeGraph:
                 self._outgoing.pop(nid, None)
                 self._incoming.pop(nid, None)
                 if node is not None:
-                    for alias in node.aliases:
-                        alias_id = normalize_concept(alias)
-                        if self._alias_index.get(alias_id) == nid:
-                            self._alias_index.pop(alias_id, None)
-                    self._alias_index.pop(nid, None)
+                    self._clear_aliases_for(nid)
                 self._mark_node_deleted(nid)
                 pruned_nodes += 1
 
@@ -647,6 +1024,7 @@ class KnowledgeGraph:
             "node_count": len(self.nodes),
             "edge_count": len(self.edges),
             "contradiction_count": len(self.contradictions),
+            "merge_count": sum(1 for m in self.merge_history if not m.reverted),
             "avg_weight": sum(weights) / len(weights) if weights else 0.0,
             "max_weight": max(weights) if weights else 0.0,
             "min_weight": min(weights) if weights else 0.0,
