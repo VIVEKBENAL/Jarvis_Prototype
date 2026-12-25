@@ -57,7 +57,15 @@ Run validation-only tuning, 3-seed fine-tuning (`42, 43, 44`), and one-time held
 .\.venv\Scripts\python.exe -m scripts.phase2_finetune
 ```
 
-## Phase 2 Results (`all-MiniLM-L6-v2`, `val` precision floor `>= 0.90`)
+Run the full ~221k train-pool comparison (`MiniLM` vs `all-mpnet-base-v2`, `CosineSimilarityLoss` vs `MultipleNegativesRankingLoss` with hard negatives) and two-stage Cross-Encoder verification:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.phase2_full_comparison --stage all
+```
+
+## Phase 2 Results (`val` precision floor `>= 0.90`)
+
+### 10k Balanced Splits (`all-MiniLM-L6-v2`, 1st `test` evaluation)
 
 Dataset: `10,000` train (`4,000` synonyms, `6,000` hard negatives), `2,500` val, `2,500` test (word-token disjoint, `seed=42`, SimLex-999 excluded from `train`/`val`). Hyperparameters (`CosineSimilarityLoss`, `4` epochs) and decision thresholds were chosen strictly on `val`. Tracked JSON artifacts live in `results/`.
 
@@ -68,8 +76,22 @@ Dataset: `10,000` train (`4,000` synonyms, `6,000` hard negatives), `2,500` val,
 | **SimLex-999 (`>= 6.0`) — Baseline** ($\rho = 0.4462$) | `0.85` | `0.8333` | `0.0154` | `0.0303` | `0.3541` | `1` |
 | **SimLex-999 (`>= 6.0`) — Fine-tuned** ($\rho = 0.4002 \pm 0.0066$) | `0.833 ± 0.005` | `0.8878 ± 0.0185` | `0.0720 ± 0.0096` | `0.1330 ± 0.0164` | `0.4680 ± 0.0444` | `2–4` |
 
+### Full ~221k Train Pool & Two-Stage Cross-Encoder Pipeline (2nd `test` evaluation)
+
+All model, loss, epoch, and threshold choices were made strictly on `val` (`2,500` pairs) at `precision >= 0.90`, followed by a single final `test` evaluation (`results/phase2_full_pipeline_report.json`):
+
+| Stage / Pipeline | Split | Threshold(s) | Precision | Recall | F1 | P @ 1-in-20 | False Merges (ant / hyp / sib) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| `MiniLM` + `CosineSimilarityLoss` (ep 2) | `val` | `0.92` | `0.9006` | `0.1450` | `0.2498` | `0.4171` | `16` (`14` / `0` / `2`) |
+| `MiniLM` + `MNRL` (hard negs, ep 2) | `val` | `0.87` | `0.9159` | `0.0980` | `0.1771` | `0.4623` | `9` (`4` / `4` / `1`) |
+| `MPNet` + `MNRL` (hard negs, ep 1) | `val` | `0.78` | `0.9009` | `0.2090` | `0.3393` | `0.4177` | `23` (`11` / `7` / `5`) |
+| `MPNet` + `CosineSimilarityLoss` (ep 2, val winner) | `val` | `0.75` | `0.9110` | `0.3070` | `0.4592` | `0.4469` | `30` (`22` / `5` / `3`) |
+| Two-Stage (`MPNet` + `CE ep 3`, val winner) | `val` | `0.55` / `0.20` | `0.9032` | `0.3920` | `0.5467` | `0.4242` | `42` (`18` / `14` / `10`) |
+| **Single-stage `MPNet` (`CosineSimilarityLoss`)** | `test` *(2nd eval)* | `0.75` | `0.9125` | `0.3440` | `0.4996` | `0.4514` | `33` (`23` / `5` / `5`) |
+| **Whole Two-Stage (`MPNet` + `CrossEncoder`)** | `test` *(2nd eval)* | `0.55` / `0.20` | `0.8973` | `0.4280` | `0.5796` | `0.4081` | `49` (`27` / `16` / `6`) |
+
 ## Current Limitations
 
-- **Low recall under high-precision gating**: At a `>= 0.90` validation precision floor, the fine-tuned bi-encoder reaches `19.7%` recall (`0.1970 ± 0.0086`) on WordNet `test` and `7.2%` on `SimLex-999 (>= 6.0)`.
-- **Base-rate precision drop on sparse graphs**: When only 1 in 20 (`5%`) candidate node pairs is a true synonym, expected precision is roughly `50%` (`0.5034 ± 0.0412`), making automatic merging unsafe without stronger verification.
+- **Recall vs. sparse-graph precision**: Training on all `221,420` pairs with `all-mpnet-base-v2` + Cross-Encoder verification lifted `test` recall from `8.0%` (MiniLM baseline) and `19.7%` (10k MiniLM) to `42.8%`, but at `1-in-20` (`5%`) positive prevalence expected precision is still `41–50%` (`0.4081` two-stage, `0.4514` MPNet single-stage, `0.5034 ± 0.0412` 10k MiniLM).
+- **Antonyms & domain shift**: In the unbalanced 221k pool, antonyms are rare (`0.68%` of negatives) and account for over half of remaining false merges (`27/49` on `test`), while out-of-distribution `SimLex-999 (>= 6.0)` precision drops to `0.5300–0.5821`.
 - **Auto-merge disabled by default**: `Jarvis(..., auto_merge=False)` keeps automatic entity merging off; use `propose_merges` (dry-run) and reversible `merge_nodes` / `unmerge` instead.
