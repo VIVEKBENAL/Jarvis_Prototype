@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import random
 from dataclasses import asdict
 from pathlib import Path
+
+os.environ.setdefault("HF_DEACTIVATE_ASYNC_LOAD", "1")
 
 import numpy as np
 import torch
