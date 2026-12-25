@@ -64,9 +64,14 @@ class Jarvis:
         save_batch_size: int | None = 10,
         entity_merger: EntityMerger | None = None,
         auto_merge: bool = False,
+        strict_llm: bool = False,
+        llm_timeout: float | None = None,
+        dotenv_path: str | Path | None = ".env",
     ) -> None:
         if llm_client is None and auto_detect_llm:
-            llm_client = auto_detect_llm_client()
+            llm_client = auto_detect_llm_client(
+                dotenv_path=dotenv_path, timeout=llm_timeout
+            )
         elif llm_client is not None and not isinstance(llm_client, LLMClient):
             llm_client = CallableLLMClient(llm_client)
 
@@ -74,6 +79,7 @@ class Jarvis:
         self.save_batch_size = save_batch_size
         self.entity_merger = entity_merger
         self.auto_merge = bool(auto_merge)
+        self.strict_llm = bool(strict_llm)
         self.storage: SQLiteStorage | None = (
             SQLiteStorage(db_path) if db_path is not None else None
         )
@@ -92,7 +98,9 @@ class Jarvis:
         else:
             self.graph = KnowledgeGraph(config=graph_config)
 
-        self.extractor = TripleExtractor(llm_client=self.llm_client)
+        self.extractor = TripleExtractor(
+            llm_client=self.llm_client, strict=self.strict_llm
+        )
         self.query_engine = BFSQueryEngine(self.graph, config=query_config)
         self.preprocessor = preprocessor
 
@@ -335,3 +343,7 @@ class Jarvis:
     def stats(self) -> dict[str, Any]:
         """Return knowledge graph summary statistics."""
         return self.graph.stats()
+
+    def extraction_stats(self) -> dict[str, int]:
+        """Return LLM call, success, and fallback counts from the extractor."""
+        return self.extractor.stats()

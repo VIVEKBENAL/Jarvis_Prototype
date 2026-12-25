@@ -3,7 +3,16 @@
 from .engine import AnswerResult, IngestResult, Jarvis
 from .extractor import ExtractionResult, TripleExtractor
 from .graph import GraphConfig, KnowledgeGraph
-from .llm import CallableLLMClient, LLMClient, OpenAICompatibleClient, auto_detect_llm_client
+from .llm import (
+    CallableLLMClient,
+    DEFAULT_LLM_TIMEOUT,
+    LLMClient,
+    LLMError,
+    LLMRateLimitError,
+    OpenAICompatibleClient,
+    auto_detect_llm_client,
+    load_dotenv,
+)
 from .merging import (
     BinaryMetrics,
     CallablePairScorer,
@@ -20,6 +29,7 @@ from .merging import (
     compute_binary_metrics,
     evaluate_labelled_pairs_csv,
     evaluate_two_stage_pipeline,
+    export_mixed_unlabelled_pairs,
     export_unlabelled_graph_pairs,
     load_simlex999,
     select_precision_threshold,
@@ -53,6 +63,7 @@ __all__ = [
     "ConceptNode",
     "ContradictionRecord",
     "CrossEncoderScorer",
+    "DEFAULT_LLM_TIMEOUT",
     "EntityMerger",
     "ExtractionResult",
     "GraphConfig",
@@ -61,6 +72,8 @@ __all__ = [
     "KnowledgeEdge",
     "KnowledgeGraph",
     "LLMClient",
+    "LLMError",
+    "LLMRateLimitError",
     "LabeledPair",
     "MergeProposal",
     "MergeRecord",
@@ -82,8 +95,10 @@ __all__ = [
     "compute_binary_metrics",
     "evaluate_labelled_pairs_csv",
     "evaluate_two_stage_pipeline",
+    "export_mixed_unlabelled_pairs",
     "export_unlabelled_graph_pairs",
     "from_utc_iso",
+    "load_dotenv",
     "load_simlex999",
     "normalize_concept",
     "normalize_relation",

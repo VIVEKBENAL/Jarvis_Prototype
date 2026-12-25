@@ -258,31 +258,57 @@ class ExtractionResult:
 
 
 class TripleExtractor:
-    """Extracts knowledge triples via an LLM, falling back to regex patterns."""
+    """Extracts knowledge triples via an LLM, falling back to regex patterns unless strict."""
 
     def __init__(
         self,
         llm_client: LLMClient | Callable[..., str] | None = None,
         regex_confidence: float = 0.75,
         llm_default_confidence: float = 0.9,
+        strict: bool = False,
     ) -> None:
         if llm_client is not None and not isinstance(llm_client, LLMClient):
             llm_client = CallableLLMClient(llm_client)
         self.llm_client: LLMClient | None = llm_client
         self.regex_confidence = clamp_unit(regex_confidence)
         self.llm_default_confidence = clamp_unit(llm_default_confidence)
+        self.strict = bool(strict)
+        self.llm_calls: int = 0
+        self.llm_successes: int = 0
+        self.fallback_count: int = 0
 
-    def extract(self, text: str) -> list[Triple]:
-        """Extract triples from text using LLM first and regex fallback on failure."""
-        return self.extract_with_metadata(text).triples
+    def reset_stats(self) -> None:
+        """Reset cumulative extraction counters."""
+        self.llm_calls = 0
+        self.llm_successes = 0
+        self.fallback_count = 0
 
-    def extract_with_metadata(self, text: str) -> ExtractionResult:
+    def stats(self) -> dict[str, int]:
+        """Return cumulative LLM call, success, and fallback counts."""
+        return {
+            "llm_calls": self.llm_calls,
+            "llm_successes": self.llm_successes,
+            "fallback_count": self.fallback_count,
+        }
+
+    def extract(self, text: str, strict: bool | None = None) -> list[Triple]:
+        """Extract triples from text using LLM first and regex fallback unless strict."""
+        return self.extract_with_metadata(text, strict=strict).triples
+
+    def extract_with_metadata(
+        self, text: str, strict: bool | None = None
+    ) -> ExtractionResult:
         """Extract triples along with which extractor path succeeded."""
         cleaned = text.strip()
         if not cleaned:
             return ExtractionResult(triples=[], method="none", used_fallback=False)
 
+        use_strict = self.strict if strict is None else bool(strict)
+
         if self.llm_client is None:
+            if use_strict:
+                raise RuntimeError("Strict LLM mode enabled, but no LLMClient is configured")
+            self.fallback_count += 1
             return ExtractionResult(
                 triples=self.extract_regex(cleaned),
                 method="regex",
@@ -290,23 +316,29 @@ class TripleExtractor:
                 error=None,
             )
 
+        self.llm_calls += 1
         try:
             raw_response = self.llm_client.complete(
                 f"Extract all factual triples from the following text:\n\n{cleaned}",
                 system_prompt=_EXTRACTION_SYSTEM_PROMPT,
             )
-            parsed = self._parse_llm_response(raw_response, source_text=cleaned)
-            if parsed:
+            parsed, valid_parse = self._parse_llm_response(raw_response, source_text=cleaned)
+            if valid_parse:
+                self.llm_successes += 1
                 return ExtractionResult(
                     triples=parsed,
                     method="llm",
                     used_fallback=False,
                     error=None,
                 )
-            fallback_reason = "LLM returned no valid triples"
-        except Exception as exc:  # noqa: BLE001 - intentional fallback boundary
+            fallback_reason = "LLM returned unparseable or empty output"
+        except Exception as exc:  # noqa: BLE001 - intentional fallback/strict boundary
             fallback_reason = str(exc)
 
+        if use_strict:
+            raise RuntimeError(f"LLM extraction failed in strict mode: {fallback_reason}")
+
+        self.fallback_count += 1
         return ExtractionResult(
             triples=self.extract_regex(cleaned),
             method="regex",
@@ -314,10 +346,12 @@ class TripleExtractor:
             error=fallback_reason,
         )
 
-    def _parse_llm_response(self, raw: str, source_text: str) -> list[Triple]:
+    def _parse_llm_response(
+        self, raw: str, source_text: str
+    ) -> tuple[list[Triple], bool]:
         text = raw.strip()
         if not text:
-            return []
+            return [], False
 
         fence_match = _CODE_FENCE_RE.search(text)
         if fence_match:
@@ -365,7 +399,7 @@ class TripleExtractor:
                         negated=negated,
                     ).normalized()
                 )
-            return self._dedupe_triples(triples)
+            return self._dedupe_triples(triples), True
 
         # Secondary line-based parsing e.g. "(Alice, works_at, Acme)" or "Alice | works_at | Acme"
         for line in text.splitlines():
@@ -383,7 +417,8 @@ class TripleExtractor:
                         source_text=source_text,
                     ).normalized()
                 )
-        return self._dedupe_triples(triples)
+        deduped = self._dedupe_triples(triples)
+        return deduped, bool(deduped)
 
     def extract_regex(self, text: str) -> list[Triple]:
         """Deterministically extract triples using ordered regex sentence rules."""
