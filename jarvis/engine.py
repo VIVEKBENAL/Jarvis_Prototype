@@ -1,8 +1,10 @@
-"""High-level JARVIS engine orchestrating ingestion, BFS retrieval, and LLM answering."""
+"""High-level JARVIS engine orchestrating ingestion, BFS retrieval, persistence, and LLM answering."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
 from typing import Any, Callable
 
 from .extractor import ExtractionResult, TripleExtractor
@@ -10,6 +12,7 @@ from .graph import GraphConfig, KnowledgeGraph
 from .llm import CallableLLMClient, LLMClient, auto_detect_llm_client
 from .models import ContradictionRecord, KnowledgeEdge, QueryResult, Triple
 from .query import BFSQueryConfig, BFSQueryEngine
+from .storage import SQLiteStorage, SaveStats
 
 _ANSWER_SYSTEM_PROMPT = (
     "You are JARVIS, an assistant grounded in a persistent knowledge graph. "
@@ -40,7 +43,7 @@ class AnswerResult:
 
 
 class Jarvis:
-    """Persistent-style knowledge graph assistant running alongside an LLM."""
+    """Persistent knowledge graph assistant running alongside an LLM."""
 
     def __init__(
         self,
@@ -49,6 +52,8 @@ class Jarvis:
         query_config: BFSQueryConfig | None = None,
         preprocessor: Callable[[str], str] | None = None,
         auto_detect_llm: bool = False,
+        db_path: str | Path | None = None,
+        save_batch_size: int | None = 10,
     ) -> None:
         if llm_client is None and auto_detect_llm:
             llm_client = auto_detect_llm_client()
@@ -56,16 +61,76 @@ class Jarvis:
             llm_client = CallableLLMClient(llm_client)
 
         self.llm_client: LLMClient | None = llm_client
-        self.graph = KnowledgeGraph(config=graph_config)
+        self.save_batch_size = save_batch_size
+        self.storage: SQLiteStorage | None = (
+            SQLiteStorage(db_path) if db_path is not None else None
+        )
+        self._closed = False
+
+        if self.storage is not None:
+            is_existing_file = (
+                str(db_path) != ":memory:"
+                and Path(db_path).exists()
+                and Path(db_path).stat().st_size > 0
+            )
+            if is_existing_file:
+                self.graph = self.storage.load()
+            else:
+                self.graph = KnowledgeGraph(config=graph_config)
+        else:
+            self.graph = KnowledgeGraph(config=graph_config)
+
         self.extractor = TripleExtractor(llm_client=self.llm_client)
         self.query_engine = BFSQueryEngine(self.graph, config=query_config)
         self.preprocessor = preprocessor
+
+    def __enter__(self) -> Jarvis:
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+        self.close()
+
+    def _maybe_flush(self) -> SaveStats | None:
+        if (
+            self.storage is not None
+            and not self._closed
+            and self.save_batch_size is not None
+            and self.save_batch_size > 0
+            and self.graph.dirty_count >= self.save_batch_size
+        ):
+            return self.flush()
+        return None
+
+    def flush(self, incremental: bool = True) -> SaveStats | None:
+        """Persist pending dirty changes to SQLite storage if configured."""
+        if self.storage is None or self._closed:
+            return None
+        # Never pass llm_client credentials/config into storage metadata
+        return self.storage.save(self.graph, incremental=incremental)
+
+    def save(self, incremental: bool = True) -> SaveStats | None:
+        """Alias for flush()."""
+        return self.flush(incremental=incremental)
+
+    def close(self) -> SaveStats | None:
+        """Flush any dirty changes and close the underlying SQLite connection."""
+        if self.storage is None or self._closed:
+            return None
+        stats: SaveStats | None = None
+        try:
+            if self.graph.is_dirty or self.graph._sync_origin is None:
+                stats = self.storage.save(self.graph, incremental=True)
+        finally:
+            self.storage.close()
+            self._closed = True
+        return stats
 
     def ingest(self, text: str) -> IngestResult:
         """Optionally preprocess text, extract triples, and update the graph."""
         processed = self.preprocessor(text) if self.preprocessor is not None else text
         extraction = self.extractor.extract_with_metadata(processed)
         edges, contradictions = self.graph.add_triples(extraction.triples)
+        self._maybe_flush()
         return IngestResult(
             raw_text=text,
             processed_text=processed,
@@ -78,7 +143,9 @@ class Jarvis:
         self, triples: list[Triple]
     ) -> tuple[list[KnowledgeEdge], list[ContradictionRecord]]:
         """Insert pre-built Triple objects directly into the knowledge graph."""
-        return self.graph.add_triples(triples)
+        res = self.graph.add_triples(triples)
+        self._maybe_flush()
+        return res
 
     def query(
         self,
@@ -89,13 +156,15 @@ class Jarvis:
         reinforce: bool | None = None,
     ) -> QueryResult:
         """Activate and traverse the sparse subgraph relevant to question."""
-        return self.query_engine.query(
+        res = self.query_engine.query(
             question,
             max_depth=max_depth,
             max_nodes=max_nodes,
             max_edges=max_edges,
             reinforce=reinforce,
         )
+        self._maybe_flush()
+        return res
 
     def ask(
         self,
@@ -147,15 +216,35 @@ class Jarvis:
             used_llm=False,
         )
 
-    def decay(self, steps: float = 1.0, rate: float | None = None) -> int:
+    def decay(
+        self,
+        steps: float = 1.0,
+        rate: float | None = None,
+        now: float | datetime | None = None,
+    ) -> int:
         """Apply weight decay to all edges."""
-        return self.graph.decay(steps=steps, rate=rate)
+        count = self.graph.decay(steps=steps, rate=rate, now=now)
+        self._maybe_flush()
+        return count
+
+    def decay_elapsed(
+        self,
+        now: float | datetime | None = None,
+        step_seconds: float = 86400.0,
+        rate: float | None = None,
+    ) -> int:
+        """Decay edges based on elapsed UTC seconds since their last update."""
+        count = self.graph.decay_elapsed(now=now, step_seconds=step_seconds, rate=rate)
+        self._maybe_flush()
+        return count
 
     def prune(
         self, min_weight: float | None = None, prune_orphans: bool = True
     ) -> tuple[int, int]:
         """Prune weak edges and optional orphan nodes."""
-        return self.graph.prune(min_weight=min_weight, prune_orphans=prune_orphans)
+        res = self.graph.prune(min_weight=min_weight, prune_orphans=prune_orphans)
+        self._maybe_flush()
+        return res
 
     def decay_and_prune(
         self,
@@ -163,14 +252,18 @@ class Jarvis:
         rate: float | None = None,
         min_weight: float | None = None,
         prune_orphans: bool = True,
+        now: float | datetime | None = None,
     ) -> tuple[int, int]:
         """Decay edge weights then prune edges below threshold."""
-        return self.graph.decay_and_prune(
+        res = self.graph.decay_and_prune(
             steps=steps,
             rate=rate,
             min_weight=min_weight,
             prune_orphans=prune_orphans,
+            now=now,
         )
+        self._maybe_flush()
+        return res
 
     def stats(self) -> dict[str, Any]:
         """Return knowledge graph summary statistics."""
