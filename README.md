@@ -95,3 +95,18 @@ All model, loss, epoch, and threshold choices were made strictly on `val` (`2,50
 - **Recall vs. sparse-graph precision**: Training on all `221,420` pairs with `all-mpnet-base-v2` + Cross-Encoder verification lifted `test` recall from `8.0%` (MiniLM baseline) and `19.7%` (10k MiniLM) to `42.8%`, but at `1-in-20` (`5%`) positive prevalence expected precision is still `41–50%` (`0.4081` two-stage, `0.4514` MPNet single-stage, `0.5034 ± 0.0412` 10k MiniLM).
 - **Antonyms & domain shift**: In the unbalanced 221k pool, antonyms are rare (`0.68%` of negatives) and account for over half of remaining false merges (`27/49` on `test`), while out-of-distribution `SimLex-999 (>= 6.0)` precision drops to `0.5300–0.5821`.
 - **Auto-merge disabled by default**: `Jarvis(..., auto_merge=False)` keeps automatic entity merging off; use `propose_merges` (dry-run) and reversible `merge_nodes` / `unmerge` instead.
+
+## Corpus Ingestion & Unlabelled Evaluation Pairs (`scripts/ingest_corpus.py`)
+
+Run chunked, strict-LLM (`used_fallback = 0`), resumable ingestion and export unlabelled entity-pair candidates (requires `.env` LLM credentials):
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.ingest_corpus --plan
+.\.venv\Scripts\python.exe -m scripts.ingest_corpus --full --model gemini-helium --prompt-mode flat --min-interval 15 --retry-503-wait 120
+.\.venv\Scripts\python.exe -m scripts.ingest_corpus --export-pairs
+```
+
+- **Extraction model & coverage**: Built `data/corpus.db` (`3,768` nodes, `3,469` unique edges, `0` contradictions, `0` merges) using **`gemini-helium`** (`strict=True`, `auto_merge=False`, `timeout=600s`, `--min-interval 15`, `finish_reason="stop"` across all `14` completed batches with `0` fallbacks; `gemini-4-hydrogen` was unavailable with repeated `HTTP 503`).
+- **`Operating_system.txt` omitted**: Only `11` of the `12` corpus articles (`14 / 15` planned batches, `131 / 145` sub-chunks, `57,651` words) are included; **`Operating_system.txt` (`14` chunks, `5,873` words) is not included** because the `20 / 20` daily HTTP request quota on `gemini-helium` was reached after `5` `HTTP 503` retries and `1` A/B test call.
+- **Lower batched triple density**: Grouping up to `50,000` prompt characters per single-article call yielded **`62.12` raw triples (`60.17` unique edges) per `1,000` words** overall (`Central_processing_unit.txt` batch 0 yielded `44.62` edges / `1,000` words), compared with **`142.05` unique edges / `1,000` words** in the small `~2.7k`-char single-chunk `Data_structure.txt` trial (`gemini-4-hydrogen`); on shorter articles like `Data_structure.txt` (`8,186` chars), `gemini-helium` remained dense at `154.90` raw triples / `1,000` words.
+- **Unlabelled pair export (`data/pairs_to_label.csv`)**: Exports `200` candidate pairs (`150` high-similarity + `50` random, shuffled, `label` left blank, **no score columns**) using **off-the-shelf `sentence-transformers/all-MiniLM-L6-v2`** so no fine-tuned contender selects its own evaluation pairs, with verbatim source sentences (`node_a_sentence`, `node_b_sentence`) attached for each term.

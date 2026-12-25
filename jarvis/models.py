@@ -73,12 +73,14 @@ class Triple:
     confidence: float = 1.0
     source_text: str = ""
     negated: bool = False
+    chunk_id: str | None = None
 
     def normalized(self) -> Triple:
         """Return a copy with normalized relation/confidence and trimmed entities."""
         subj = _WHITESPACE_RE.sub(" ", self.subject.strip()).strip(_TRAILING_PUNCT)
         obj = _WHITESPACE_RE.sub(" ", self.object.strip()).strip(_TRAILING_PUNCT)
         rel = normalize_relation(self.relation)
+        cid = self.chunk_id.strip() or None if self.chunk_id is not None else None
         return Triple(
             subject=subj,
             relation=rel,
@@ -86,6 +88,7 @@ class Triple:
             confidence=clamp_unit(self.confidence),
             source_text=self.source_text.strip(),
             negated=bool(self.negated),
+            chunk_id=cid,
         )
 
     def key(self) -> tuple[str, str, str]:

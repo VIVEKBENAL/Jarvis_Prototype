@@ -574,17 +574,21 @@ class SentenceTransformerScorer:
         self.batch_size = batch_size
         self.model = SentenceTransformer(model_name_or_path, device=device)
 
-    def score_pairs(self, pairs: Sequence[tuple[str, str]]) -> list[float]:
-        if not pairs:
-            return []
-        unique_terms = list(dict.fromkeys(t for pair in pairs for t in pair))
-        embeddings = self.model.encode(
-            unique_terms,
+    def encode_labels(self, labels: Sequence[str]) -> Any:
+        """Encode concept labels into L2-normalized float32 embeddings once in batches."""
+        return self.model.encode(
+            list(labels),
             batch_size=self.batch_size,
             normalize_embeddings=True,
             convert_to_numpy=True,
             show_progress_bar=False,
         )
+
+    def score_pairs(self, pairs: Sequence[tuple[str, str]]) -> list[float]:
+        if not pairs:
+            return []
+        unique_terms = list(dict.fromkeys(t for pair in pairs for t in pair))
+        embeddings = self.encode_labels(unique_terms)
         index = {term: idx for idx, term in enumerate(unique_terms)}
         scores: list[float] = []
         for a, b in pairs:
@@ -886,6 +890,8 @@ def export_mixed_unlabelled_pairs(
     random_count: int = 50,
     scorer: PairScorer | None = None,
     seed: int = 42,
+    source_sentence_lookup: Callable[[str], str] | dict[str, str] | None = None,
+    progress_fn: Callable[[str], None] | None = None,
 ) -> Path:
     """Export shuffled high-similarity + random unlabelled pairs without score columns."""
     import numpy as np
@@ -903,14 +909,12 @@ def export_mixed_unlabelled_pairs(
     selected_set: set[tuple[int, int]] = set()
 
     if high_target > 0 and scorer is not None:
-        if isinstance(scorer, SentenceTransformerScorer):
-            emb = scorer.model.encode(
-                labels,
-                batch_size=scorer.batch_size,
-                normalize_embeddings=True,
-                convert_to_numpy=True,
-                show_progress_bar=False,
-            )
+        if hasattr(scorer, "encode_labels") and callable(scorer.encode_labels):
+            if progress_fn is not None:
+                progress_fn(f"Encoding {n} node labels in batches...")
+            emb = scorer.encode_labels(labels)
+            if progress_fn is not None:
+                progress_fn(f"Scoring {total_possible:,} candidate pairs via matrix multiply...")
             sim_mat = emb @ emb.T
             np.fill_diagonal(sim_mat, -np.inf)
             iu, ju = np.triu_indices(n, k=1)
@@ -938,6 +942,10 @@ def export_mixed_unlabelled_pairs(
 
     rng = random.Random(seed)
     rem_target = min(random_count, total_possible - len(selected_set))
+    if progress_fn is not None:
+        progress_fn(
+            f"Selected {len(selected_indices)} high-similarity pairs; sampling {rem_target} random pairs..."
+        )
     if rem_target > 0:
         if total_possible <= 200_000:
             remaining_pool = [
@@ -949,7 +957,8 @@ def export_mixed_unlabelled_pairs(
             sampled = rng.sample(remaining_pool, rem_target)
             selected_indices.extend(sampled)
         else:
-            while len(selected_indices) < len(selected_set) + rem_target:
+            target_total = len(selected_indices) + rem_target
+            while len(selected_indices) < target_total:
                 i = rng.randrange(n)
                 j = rng.randrange(n)
                 if i == j:
@@ -960,14 +969,42 @@ def export_mixed_unlabelled_pairs(
                     selected_indices.append(pair_ij)
 
     rng.shuffle(selected_indices)
+    if progress_fn is not None:
+        progress_fn(f"Writing {len(selected_indices)} pairs to {output_csv}...")
 
     out_path = Path(output_csv)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.writer(fh)
-        writer.writerow(["node_a_id", "node_a_label", "node_b_id", "node_b_label", "label"])
-        for i, j in selected_indices:
-            writer.writerow([node_ids[i], labels[i], node_ids[j], labels[j], ""])
+        if source_sentence_lookup is not None:
+            writer.writerow(
+                [
+                    "node_a_id",
+                    "node_a_label",
+                    "node_a_sentence",
+                    "node_b_id",
+                    "node_b_label",
+                    "node_b_sentence",
+                    "label",
+                ]
+            )
+            for i, j in selected_indices:
+                id_a, id_b = node_ids[i], node_ids[j]
+                sent_a = (
+                    source_sentence_lookup.get(id_a, "")
+                    if isinstance(source_sentence_lookup, dict)
+                    else source_sentence_lookup(id_a)
+                )
+                sent_b = (
+                    source_sentence_lookup.get(id_b, "")
+                    if isinstance(source_sentence_lookup, dict)
+                    else source_sentence_lookup(id_b)
+                )
+                writer.writerow([id_a, labels[i], sent_a, id_b, labels[j], sent_b, ""])
+        else:
+            writer.writerow(["node_a_id", "node_a_label", "node_b_id", "node_b_label", "label"])
+            for i, j in selected_indices:
+                writer.writerow([node_ids[i], labels[i], node_ids[j], labels[j], ""])
     return out_path
 
 
