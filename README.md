@@ -110,3 +110,25 @@ Run chunked, strict-LLM (`used_fallback = 0`), resumable ingestion and export un
 - **`Operating_system.txt` omitted**: Only `11` of the `12` corpus articles (`14 / 15` planned batches, `131 / 145` sub-chunks, `57,651` words) are included; **`Operating_system.txt` (`14` chunks, `5,873` words) is not included** because the `20 / 20` daily HTTP request quota on `gemini-helium` was reached after `5` `HTTP 503` retries and `1` A/B test call.
 - **Lower batched triple density**: Grouping up to `50,000` prompt characters per single-article call yielded **`62.12` raw triples (`60.17` unique edges) per `1,000` words** overall (`Central_processing_unit.txt` batch 0 yielded `44.62` edges / `1,000` words), compared with **`142.05` unique edges / `1,000` words** in the small `~2.7k`-char single-chunk `Data_structure.txt` trial (`gemini-4-hydrogen`); on shorter articles like `Data_structure.txt` (`8,186` chars), `gemini-helium` remained dense at `154.90` raw triples / `1,000` words.
 - **Unlabelled pair export (`data/pairs_to_label.csv`)**: Exports `200` candidate pairs (`150` high-similarity + `50` random, shuffled, `label` left blank, **no score columns**) using **off-the-shelf `sentence-transformers/all-MiniLM-L6-v2`** so no fine-tuned contender selects its own evaluation pairs, with verbatim source sentences (`node_a_sentence`, `node_b_sentence`) attached for each term.
+
+### Real-Graph Hand-Labelled Evaluation (`results/corpus_eval_report.json`)
+
+Evaluate hand-labelled `data/pairs_labelled.csv` (thresholds selected on the tuning half only using `min_precision=0.90` with `F0.5` fallback; test half evaluated once):
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.eval_corpus_pairs
+```
+
+Dataset counts: `200` total rows (**`48` `1`s**, **`152` `0`s**, **`0` blanks**), stratified (`seed=42`) into **`100` tuning** (`24` `1`s, `76` `0`s) and **`100` test** (`24` `1`s, `76` `0`s):
+
+| Model / Pipeline | Tune Threshold(s) | Test Precision | Test Recall | Test F1 | Raw Test Counts (`TP / FP / FN / TN`) |
+| --- | :---: | ---: | ---: | ---: | --- |
+| `all-MiniLM-L6-v2` *(off-the-shelf ref)* | `0.99` | `0.0000` *(0/0)* | `0.0000` *(0/24)* | `0.0000` | `TP=0, FP=0, FN=24, TN=76` |
+| `best_entity_merger` *(10k MiniLM)* | `0.98` | `0.5714` *(4/7)* | `0.1667` *(4/24)* | `0.2581` | `TP=4, FP=3, FN=20, TN=73` |
+| `best_bi_encoder_full` *(221k MPNet)* | `0.91` *(F0.5)* | `0.4615` *(12/26)* | `0.5000` *(12/24)* | `0.4800` | `TP=12, FP=14, FN=12, TN=62` |
+| Two-stage (`MPNet + CrossEncoder`) | `0.85 / 0.86` *(F0.5)* | `0.4333` *(13/30)* | `0.5417` *(13/24)* | `0.4815` | `TP=13, FP=17, FN=11, TN=59` |
+| `best_cross_encoder` *(standalone)* | `0.98` *(F0.5)* | `0.4643` *(13/28)* | `0.5417` *(13/24)* | `0.5000` | `TP=13, FP=15, FN=11, TN=61` |
+
+- **Small sample size**: Only `200` pairs total (`24` positives and `76` negatives in each split), so a single prediction changes precision or recall by several percentage points and confidence bounds are wide.
+- **Candidate selection bias**: `150` of the `200` pairs were drawn from the highest-similarity tail scored by off-the-shelf `all-MiniLM-L6-v2` (plus `50` random pairs). That over-represents hard lexical near-misses (modifier/temporal/version differences such as `1990s` vs `late 1990s` or `parity bit` vs `parity bit 2`) compared with random graph pairs, and means the off-the-shelf MiniLM baseline's own scores are directly coupled to candidate selection.
+- **No model is safe for auto-merge**: On real graph pairs, maximum test precision across all evaluated models was `0.5714` (`4/7`) and fell to `0.43–0.46` (`43–46%`) at higher recall (`0.50–0.54`), well below a safe merge threshold (`>= 0.90`). Always keep `auto_merge=False` and use dry-run `propose_merges` plus human review (`merge_nodes` / `unmerge`).

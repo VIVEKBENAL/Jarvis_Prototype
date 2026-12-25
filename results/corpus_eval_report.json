@@ -1,0 +1,195 @@
+{
+  "evaluation_note": "Hand-labelled JARVIS corpus evaluation; thresholds chosen strictly on tuning half (min_precision=0.90 with F0.5 fallback), test half evaluated once.",
+  "dataset_counts": {
+    "total_rows": 200,
+    "ones": 48,
+    "zeros": 152,
+    "blanks_dropped": 0,
+    "kept_labelled_rows": 200
+  },
+  "splits": {
+    "seed": 42,
+    "tuning": {
+      "count": 100,
+      "ones": 24,
+      "zeros": 76,
+      "positive_share": 0.24
+    },
+    "test": {
+      "count": 100,
+      "ones": 24,
+      "zeros": 76,
+      "positive_share": 0.24
+    }
+  },
+  "models": {
+    "minilm_off_the_shelf_baseline": {
+      "note": "Off-the-shelf all-MiniLM-L6-v2 (also selected the 150 high-similarity candidates)",
+      "chosen_threshold_on_tuning": 0.99,
+      "tuning_met_precision_floor": true,
+      "tuning": {
+        "threshold": 0.99,
+        "precision": 1.0,
+        "recall": 0.0417,
+        "f1": 0.08,
+        "f05": 0.1786,
+        "tp": 1,
+        "fp": 0,
+        "fn": 23,
+        "tn": 76,
+        "predicted_pos": 1,
+        "support_pos": 24,
+        "support_neg": 76
+      },
+      "test": {
+        "threshold": 0.99,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "f05": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 24,
+        "tn": 76,
+        "predicted_pos": 0,
+        "support_pos": 24,
+        "support_neg": 76
+      }
+    },
+    "best_entity_merger_10k_minilm": {
+      "note": "Fine-tuned all-MiniLM-L6-v2 on 10k balanced WordNet pairs (OnlineContrastiveLoss)",
+      "chosen_threshold_on_tuning": 0.98,
+      "tuning_met_precision_floor": true,
+      "tuning": {
+        "threshold": 0.98,
+        "precision": 1.0,
+        "recall": 0.125,
+        "f1": 0.2222,
+        "f05": 0.4167,
+        "tp": 3,
+        "fp": 0,
+        "fn": 21,
+        "tn": 76,
+        "predicted_pos": 3,
+        "support_pos": 24,
+        "support_neg": 76
+      },
+      "test": {
+        "threshold": 0.98,
+        "precision": 0.5714,
+        "recall": 0.1667,
+        "f1": 0.2581,
+        "f05": 0.3846,
+        "tp": 4,
+        "fp": 3,
+        "fn": 20,
+        "tn": 73,
+        "predicted_pos": 7,
+        "support_pos": 24,
+        "support_neg": 76
+      }
+    },
+    "best_bi_encoder_full_221k_mpnet": {
+      "note": "Fine-tuned all-mpnet-base-v2 on 221k WordNet pairs (CosineSimilarityLoss)",
+      "chosen_threshold_on_tuning": 0.91,
+      "tuning_met_precision_floor": false,
+      "tuning": {
+        "threshold": 0.91,
+        "precision": 0.6,
+        "recall": 0.625,
+        "f1": 0.6122,
+        "f05": 0.6048,
+        "tp": 15,
+        "fp": 10,
+        "fn": 9,
+        "tn": 66,
+        "predicted_pos": 25,
+        "support_pos": 24,
+        "support_neg": 76
+      },
+      "test": {
+        "threshold": 0.91,
+        "precision": 0.4615,
+        "recall": 0.5,
+        "f1": 0.48,
+        "f05": 0.4688,
+        "tp": 12,
+        "fp": 14,
+        "fn": 12,
+        "tn": 62,
+        "predicted_pos": 26,
+        "support_pos": 24,
+        "support_neg": 76
+      }
+    },
+    "two_stage_mpnet_plus_cross_encoder": {
+      "note": "Stage-1 best_bi_encoder_full + Stage-2 best_cross_encoder (ms-marco-MiniLM-L-6-v2 fine-tuned)",
+      "chosen_thresholds_on_tuning": {
+        "stage1_threshold": 0.85,
+        "stage2_threshold": 0.86
+      },
+      "tuning_met_precision_floor": false,
+      "tuning": {
+        "threshold": 0.86,
+        "precision": 0.5333,
+        "recall": 0.6667,
+        "f1": 0.5926,
+        "f05": 0.5556,
+        "tp": 16,
+        "fp": 14,
+        "fn": 8,
+        "tn": 62,
+        "predicted_pos": 30,
+        "support_pos": 24,
+        "support_neg": 76
+      },
+      "test": {
+        "threshold": 0.86,
+        "precision": 0.4333,
+        "recall": 0.5417,
+        "f1": 0.4815,
+        "f05": 0.4514,
+        "tp": 13,
+        "fp": 17,
+        "fn": 11,
+        "tn": 59,
+        "predicted_pos": 30,
+        "support_pos": 24,
+        "support_neg": 76
+      }
+    },
+    "best_cross_encoder_standalone": {
+      "note": "Standalone best_cross_encoder (ms-marco-MiniLM-L-6-v2 fine-tuned on Stage-1 hard negatives)",
+      "chosen_threshold_on_tuning": 0.98,
+      "tuning_met_precision_floor": false,
+      "tuning": {
+        "threshold": 0.98,
+        "precision": 0.5,
+        "recall": 0.5417,
+        "f1": 0.52,
+        "f05": 0.5078,
+        "tp": 13,
+        "fp": 13,
+        "fn": 11,
+        "tn": 63,
+        "predicted_pos": 26,
+        "support_pos": 24,
+        "support_neg": 76
+      },
+      "test": {
+        "threshold": 0.98,
+        "precision": 0.4643,
+        "recall": 0.5417,
+        "f1": 0.5,
+        "f05": 0.4779,
+        "tp": 13,
+        "fp": 15,
+        "fn": 11,
+        "tn": 61,
+        "predicted_pos": 28,
+        "support_pos": 24,
+        "support_neg": 76
+      }
+    }
+  }
+}
