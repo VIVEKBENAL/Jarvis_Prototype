@@ -7,13 +7,17 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable
 
-from .llm import CallableLLMClient, LLMClient
+from .llm import CallableLLMClient, LLMClient, LLMDailyQuotaError
 from .models import Triple, clamp_unit, normalize_relation
 
 _EXTRACTION_SYSTEM_PROMPT = (
     "You extract atomic knowledge-graph triples from text. "
+    "Use short noun phrases in singular form for every subject and object "
+    '(e.g., "tree" instead of "Nodes in a tree" or "Trees", "binary tree" instead of "Binary trees"). '
+    "Keep the exact term or abbreviation used in the text; do NOT substitute synonyms or expand abbreviations "
+    '(e.g., keep "RAM" or "ADT" if the text uses them). '
     "Respond ONLY with a JSON array of objects, each having keys: "
-    '"subject" (string), "relation" (snake_case string), "object" (string), '
+    '"subject" (string), "relation" (concise snake_case string), "object" (string), '
     '"confidence" (float in 0..1), and "negated" (boolean).'
 )
 
@@ -332,6 +336,8 @@ class TripleExtractor:
                     error=None,
                 )
             fallback_reason = "LLM returned unparseable or empty output"
+        except LLMDailyQuotaError:
+            raise
         except Exception as exc:  # noqa: BLE001 - intentional fallback/strict boundary
             fallback_reason = str(exc)
 

@@ -26,8 +26,8 @@ DEFAULT_PAIRS_CSV = Path("data/pairs_to_label.csv")
 def chunk_paragraphs(
     text: str,
     *,
-    max_chars: int = 2400,
-    max_paragraphs: int = 4,
+    max_chars: int = 5000,
+    max_paragraphs: int = 8,
 ) -> list[str]:
     """Group consecutive paragraphs into chunks of a few paragraphs bounded by max_chars."""
     paragraphs = [p.strip() for p in re.split(r"\n+", text) if p.strip()]
@@ -89,8 +89,8 @@ def ingest_files(
     db_path: Path = DEFAULT_DB_PATH,
     state_path: Path = DEFAULT_STATE_PATH,
     timeout: float = 180.0,
-    max_chars: int = 2400,
-    max_paragraphs: int = 4,
+    max_chars: int = 5000,
+    max_paragraphs: int = 8,
     inter_chunk_sleep: float = 0.0,
 ) -> dict[str, Any]:
     """Strictly ingest target corpus files using LLM extraction with chunk-level resume."""

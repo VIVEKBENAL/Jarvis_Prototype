@@ -14,6 +14,7 @@ from jarvis.extractor import TripleExtractor
 from jarvis.graph import KnowledgeGraph
 from jarvis.llm import (
     DEFAULT_LLM_TIMEOUT,
+    LLMDailyQuotaError,
     LLMRateLimitError,
     OpenAICompatibleClient,
     auto_detect_llm_client,
@@ -131,6 +132,30 @@ def test_openai_client_raises_rate_limit_when_retries_exhausted(
     with pytest.raises(LLMRateLimitError) as exc_info:
         client.complete("hi")
     assert "secret-abc" not in str(exc_info.value)
+
+
+def test_openai_client_stops_immediately_on_daily_quota(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = 0
+
+    def daily_429(req: object, timeout: float = 0.0) -> object:
+        nonlocal calls
+        calls += 1
+        raise urllib.error.HTTPError(
+            url="https://example.test/v1/chat/completions",
+            code=429,
+            msg="Too Many Requests",
+            hdrs={},  # type: ignore[arg-type]
+            fp=io.BytesIO(b'{"error": {"message": "GenerateRequestsPerDayPerProjectPerModel exceeded"}}'),
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", daily_429)
+    client = OpenAICompatibleClient(api_key="secret-abc", sleep_fn=lambda _s: None)
+    assert client.max_retries == 8
+    with pytest.raises(LLMDailyQuotaError, match="Daily quota exhausted"):
+        client.complete("hi")
+    assert calls == 1  # Must not sleep/retry 8 times on a daily quota exhaustion
 
 
 def test_extractor_strict_mode_and_fallback_counting() -> None:

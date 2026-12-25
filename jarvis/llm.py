@@ -15,6 +15,16 @@ from typing import Any, Callable, Protocol, runtime_checkable
 
 DEFAULT_LLM_TIMEOUT = 180.0
 _RETRYABLE_HTTP_STATUS = frozenset({429, 500, 502, 503, 504})
+_DAILY_QUOTA_MARKERS = (
+    "per day",
+    "per_day",
+    "requestsperday",
+    "generate_requests_per_model_per_day",
+    "daily",
+    "insufficient_quota",
+    "exceeded your current quota",
+    "billing",
+)
 
 
 class LLMError(RuntimeError):
@@ -23,6 +33,10 @@ class LLMError(RuntimeError):
 
 class LLMRateLimitError(LLMError):
     """Raised when rate-limit retries are exhausted."""
+
+
+class LLMDailyQuotaError(LLMRateLimitError):
+    """Raised immediately when an upstream daily or billing quota is exhausted."""
 
 
 def load_dotenv(
@@ -92,7 +106,7 @@ class OpenAICompatibleClient:
     model: str = "gpt-4o-mini"
     timeout: float = DEFAULT_LLM_TIMEOUT
     temperature: float = 0.0
-    max_retries: int = 5
+    max_retries: int = 8
     retry_base_delay: float = 2.0
     retry_max_delay: float = 60.0
     sleep_fn: Callable[[float], None] = field(default=time.sleep, repr=False)
@@ -153,6 +167,8 @@ class OpenAICompatibleClient:
                 except Exception:
                     body = ""
                 safe_msg = self._redact_secret(f"LLM HTTP {status}: {body or exc.reason}")
+                if status == 429 and any(m in body.lower() for m in _DAILY_QUOTA_MARKERS):
+                    raise LLMDailyQuotaError(f"Daily quota exhausted: {safe_msg}") from exc
                 if status in _RETRYABLE_HTTP_STATUS and attempt < self.max_retries:
                     delay = self._compute_retry_delay(attempt, retry_after)
                     self.retry_count += 1

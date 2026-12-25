@@ -113,6 +113,7 @@ def test_secrets_are_never_stored_in_serialized_config_or_db(tmp_path: Path) -> 
         base_url="http://localhost:9999/v1",
         api_key="sk-client-secret-777",
         model="local-model",
+        max_retries=0,
     )
     with Jarvis(llm_client=client, db_path=db_path_2) as jarvis:
         jarvis.ingest("Alice works at Acme.")
