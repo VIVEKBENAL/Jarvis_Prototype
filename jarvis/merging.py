@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+import os
 import random
 import re
 import urllib.request
@@ -12,6 +13,8 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Protocol, Sequence, runtime_checkable
+
+os.environ.setdefault("HF_DEACTIVATE_ASYNC_LOAD", "1")
 
 from .graph import KnowledgeGraph
 from .models import MergeProposal, MergeRecord, normalize_concept
@@ -496,7 +499,7 @@ def select_precision_threshold(
     candidates = (
         list(candidate_thresholds)
         if candidate_thresholds is not None
-        else [round(0.30 + 0.01 * i, 2) for i in range(69)]
+        else [round(0.30 + 0.01 * i, 2) for i in range(70)]
     )
     evaluated = [compute_binary_metrics(pairs, scores, th) for th in candidates]
 
@@ -521,6 +524,20 @@ def spearman_correlation(xs: Sequence[float], ys: Sequence[float]) -> float:
     res = spearmanr(xs, ys)
     val = float(res.statistic)
     return 0.0 if math.isnan(val) else val
+
+
+def base_rate_adjusted_precision(
+    metrics: BinaryMetrics,
+    positive_prevalence: float = 0.05,
+) -> float:
+    """Compute expected precision under a target base rate (e.g. 1/20 = 0.05) via Bayes' rule."""
+    if not (0.0 < positive_prevalence < 1.0):
+        raise ValueError("positive_prevalence must be in (0.0, 1.0)")
+    tpr = metrics.tp / metrics.support_pos if metrics.support_pos > 0 else 0.0
+    fpr = metrics.fp / metrics.support_neg if metrics.support_neg > 0 else 0.0
+    num = positive_prevalence * tpr
+    denom = num + (1.0 - positive_prevalence) * fpr
+    return (num / denom) if denom > 0.0 else 0.0
 
 
 @runtime_checkable

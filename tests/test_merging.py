@@ -13,6 +13,7 @@ from jarvis.graph import GraphConfig, KnowledgeGraph
 from jarvis.merging import (
     EntityMerger,
     LabeledPair,
+    base_rate_adjusted_precision,
     build_wordnet_dataset,
     canonical_pair_key,
     compute_binary_metrics,
@@ -292,6 +293,13 @@ def test_metrics_and_precision_threshold_selection() -> None:
     best = select_precision_threshold(pairs, scores, min_precision=0.90)
     assert best.threshold >= 0.79
     assert best.precision == pytest.approx(1.0)
+
+    # Check Bayes-adjusted precision when true synonyms are 1 in 20 (5%)
+    # With TP=1, FP=1, support_pos=2 -> TPR=0.5; support_neg=2 -> FPR=0.5 => adjusted P = 0.05
+    m_equal = compute_binary_metrics(pairs, scores, threshold=0.70)
+    assert m_equal.tp == 2 and m_equal.fp == 1
+    # TPR=1.0, FPR=0.5 -> (0.05*1.0)/(0.05*1.0 + 0.95*0.5) = 0.05 / 0.525
+    assert base_rate_adjusted_precision(m_equal, 0.05) == pytest.approx(0.05 / 0.525)
 
 
 def test_export_unlabelled_pairs_and_evaluate_hand_labelled_csv(tmp_path: Path) -> None:
