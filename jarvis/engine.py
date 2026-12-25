@@ -5,12 +5,20 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from .extractor import ExtractionResult, TripleExtractor
 from .graph import GraphConfig, KnowledgeGraph
 from .llm import CallableLLMClient, LLMClient, auto_detect_llm_client
-from .models import ContradictionRecord, KnowledgeEdge, QueryResult, Triple
+from .merging import EntityMerger, PairScorer
+from .models import (
+    ContradictionRecord,
+    KnowledgeEdge,
+    MergeProposal,
+    MergeRecord,
+    QueryResult,
+    Triple,
+)
 from .query import BFSQueryConfig, BFSQueryEngine
 from .storage import SQLiteStorage, SaveStats
 
@@ -54,6 +62,8 @@ class Jarvis:
         auto_detect_llm: bool = False,
         db_path: str | Path | None = None,
         save_batch_size: int | None = 10,
+        entity_merger: EntityMerger | None = None,
+        auto_merge: bool = False,
     ) -> None:
         if llm_client is None and auto_detect_llm:
             llm_client = auto_detect_llm_client()
@@ -62,6 +72,8 @@ class Jarvis:
 
         self.llm_client: LLMClient | None = llm_client
         self.save_batch_size = save_batch_size
+        self.entity_merger = entity_merger
+        self.auto_merge = bool(auto_merge)
         self.storage: SQLiteStorage | None = (
             SQLiteStorage(db_path) if db_path is not None else None
         )
@@ -130,6 +142,9 @@ class Jarvis:
         processed = self.preprocessor(text) if self.preprocessor is not None else text
         extraction = self.extractor.extract_with_metadata(processed)
         edges, contradictions = self.graph.add_triples(extraction.triples)
+        if self.auto_merge and self.entity_merger is not None:
+            proposals = self.entity_merger.propose_merges(self.graph)
+            self.entity_merger.apply_merges(self.graph, proposals)
         self._maybe_flush()
         return IngestResult(
             raw_text=text,
@@ -144,8 +159,60 @@ class Jarvis:
     ) -> tuple[list[KnowledgeEdge], list[ContradictionRecord]]:
         """Insert pre-built Triple objects directly into the knowledge graph."""
         res = self.graph.add_triples(triples)
+        if self.auto_merge and self.entity_merger is not None:
+            proposals = self.entity_merger.propose_merges(self.graph)
+            self.entity_merger.apply_merges(self.graph, proposals)
         self._maybe_flush()
         return res
+
+    def propose_merges(
+        self,
+        *,
+        scorer: PairScorer | Callable[[str, str], float] | None = None,
+        threshold: float | None = None,
+        candidate_pairs: Iterable[tuple[str, str]] | None = None,
+        drop_self_loops: bool = True,
+    ) -> list[MergeProposal]:
+        """Dry-run entity merge proposals with similarity scores without modifying the graph."""
+        if scorer is not None:
+            eff_threshold = 0.85 if threshold is None else threshold
+            merger = EntityMerger(scorer, threshold=eff_threshold)
+        elif self.entity_merger is not None:
+            merger = self.entity_merger
+        else:
+            raise ValueError("Provide an entity_merger on Jarvis or pass a scorer")
+        return merger.propose_merges(
+            self.graph,
+            threshold=threshold,
+            candidate_pairs=candidate_pairs,
+            drop_self_loops=drop_self_loops,
+        )
+
+    def merge_nodes(
+        self,
+        source: str,
+        target: str,
+        *,
+        score: float | None = None,
+        reason: str = "manual",
+        drop_self_loops: bool = True,
+    ) -> MergeRecord:
+        """Merge source node into target node with full reversibility."""
+        rec = self.graph.merge_nodes(
+            source,
+            target,
+            score=score,
+            reason=reason,
+            drop_self_loops=drop_self_loops,
+        )
+        self._maybe_flush()
+        return rec
+
+    def unmerge(self, merge_id: str | None = None) -> MergeRecord:
+        """Revert a previously logged node merge."""
+        rec = self.graph.unmerge(merge_id)
+        self._maybe_flush()
+        return rec
 
     def query(
         self,
