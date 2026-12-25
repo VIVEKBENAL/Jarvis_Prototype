@@ -406,7 +406,8 @@ def main() -> None:
             "margin": chosen_margin,
             "epochs": chosen_epochs,
             "best_val_seed": best_seed_run["seed"],
-            "exported_model_dir": str(best_export_dir),
+            "exported_model_name": "best_entity_merger",
+            "selected_on": "val",
         },
         "baseline": {
             "model": BASE_MODEL,

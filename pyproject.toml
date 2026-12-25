@@ -5,14 +5,24 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "jarvis-kg"
 version = "0.1.0"
-description = "JARVIS: a weighted knowledge graph memory and sparse subgraph retrieval engine running alongside an LLM."
+description = "JARVIS: a persistent weighted knowledge graph and sparse BFS retrieval engine running alongside an LLM."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.0",
+    "pytest==9.2.0",
+]
+ml = [
+    "nltk==3.10.4",
+    "numpy==2.5.5",
+    "scikit-learn==1.10.0",
+    "scipy==1.18.1",
+    "sentence-transformers==6.3.0",
+    "torch>=2.14.1",
+    "transformers==5.27.1",
 ]
 
 [tool.setuptools.packages.find]
