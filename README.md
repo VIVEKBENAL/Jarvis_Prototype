@@ -132,3 +132,15 @@ Dataset counts: `200` total rows (**`48` `1`s**, **`152` `0`s**, **`0` blanks**)
 - **Small sample size**: Only `200` pairs total (`24` positives and `76` negatives in each split), so a single prediction changes precision or recall by several percentage points and confidence bounds are wide.
 - **Candidate selection bias**: `150` of the `200` pairs were drawn from the highest-similarity tail scored by off-the-shelf `all-MiniLM-L6-v2` (plus `50` random pairs). That over-represents hard lexical near-misses (modifier/temporal/version differences such as `1990s` vs `late 1990s` or `parity bit` vs `parity bit 2`) compared with random graph pairs, and means the off-the-shelf MiniLM baseline's own scores are directly coupled to candidate selection.
 - **No model is safe for auto-merge**: On real graph pairs, maximum test precision across all evaluated models was `0.5714` (`4/7`) and fell to `0.43–0.46` (`43–46%`) at higher recall (`0.50–0.54`), well below a safe merge threshold (`>= 0.90`). Always keep `auto_merge=False` and use dry-run `propose_merges` plus human review (`merge_nodes` / `unmerge`).
+
+## 3D Knowledge Graph Viewer (`graph_viewer/`)
+
+Export any JARVIS SQLite database (strictly read-only via `?mode=ro`) to `graph.json` (gitignored) and open the Three.js / `d3-force-3d` viewer over a localhost-only (`127.0.0.1`) server:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.view_graph
+```
+
+- By default, this exports `data/corpus.db` to `graph.json`, serves `graph_viewer/index.html` and `/graph.json` only on `127.0.0.1`, and opens it in your browser. Press `Ctrl+C` to stop the server.
+- To view a different database or output path: `.\.venv\Scripts\python.exe -m scripts.view_graph path/to/other.db -o graph.json` (use `--no-browser` to serve without auto-opening a tab).
+- When served over `http://127.0.0.1:<port>/`, `index.html` automatically fetches `graph.json` and calls `window.loadGraph(data)`; drag-and-drop and the file picker remain active if you want to load another JSON file manually (or add `?manual=1` / open `index.html` directly from `file://`). Internet access to `cdn.jsdelivr.net` is needed for Three.js and `d3-force-3d`.

@@ -25,6 +25,9 @@ ml = [
     "transformers==5.27.1",
 ]
 
+[project.scripts]
+jarvis-view = "jarvis.viewer:main"
+
 [tool.setuptools.packages.find]
 include = ["jarvis*"]
 
