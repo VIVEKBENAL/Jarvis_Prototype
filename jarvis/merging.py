@@ -1124,7 +1124,7 @@ def build_aicredits_judge_client(
     dotenv_path: str | Path = ".env",
     timeout: float = 180.0,
     max_retries: int = 3,
-    min_request_interval: float = 0.5,
+    min_request_interval: float = 1.1,
 ) -> OpenAICompatibleClient:
     """Build an OpenAICompatibleClient pointed at AICredits using AICREDITS_API_KEY."""
     load_dotenv(dotenv_path, override=False)
@@ -1144,6 +1144,37 @@ def build_aicredits_judge_client(
         max_retries=max_retries,
         min_request_interval=min_request_interval,
     )
+
+
+def fetch_aicredits_balance(
+    *,
+    dotenv_path: str | Path = ".env",
+    timeout: float = 15.0,
+) -> dict[str, Any]:
+    """Read current AICredits account balance and API key spend cap without mutating anything."""
+    load_dotenv(dotenv_path, override=False)
+    api_key = os.environ.get("AICREDITS_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("AICREDITS_API_KEY is not set in environment or .env")
+    base_url = (
+        os.environ.get("AICREDITS_BASE_URL", AICREDITS_DEFAULT_BASE_URL).strip().rstrip("/")
+        or AICREDITS_DEFAULT_BASE_URL
+    )
+    headers = {"Authorization": f"Bearer {api_key}", "User-Agent": "jarvis-llm/0.1"}
+
+    def _get_json(endpoint: str) -> dict[str, Any]:
+        req = urllib.request.Request(f"{base_url}{endpoint}", headers=headers, method="GET")
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    credits_data = _get_json("/credits").get("data", {})
+    key_data = _get_json("/auth/key").get("data", {})
+    return {
+        "credits_inr": float(credits_data.get("credits_inr", 0.0)),
+        "key_usage_inr": float(key_data.get("usage", 0.0)),
+        "key_limit_inr": float(key_data["limit"]) if key_data.get("limit") is not None else None,
+        "account_total_usage_usd": float(credits_data.get("total_usage", 0.0)),
+    }
 
 
 class LLMMergeJudge:
@@ -1188,11 +1219,23 @@ class LLMMergeJudge:
         *,
         progress_fn: Callable[[str], None] | None = None,
         cache_path: str | Path | None = None,
+        max_batches: int | None = None,
+        max_spend_inr: float | None = None,
+        balance_fn: Callable[[], dict[str, Any]] | None = None,
     ) -> tuple[list[JudgeCandidateDecision], dict[str, Any]]:
-        """Evaluate every candidate pair via the frozen judge prompt with optional disk checkpointing."""
+        """Evaluate candidate pairs via the frozen judge prompt with per-batch disk checkpoints."""
+        if max_batches is not None and max_batches < 0:
+            raise ValueError("max_batches must be non-negative")
         if not candidates:
             return [], {
                 "model": self.model_name,
+                "candidates_total": 0,
+                "candidates_judged": 0,
+                "candidates_queried": 0,
+                "candidates_cached": 0,
+                "candidates_remaining": 0,
+                "batches_run": 0,
+                "stopped_reason": "completed",
                 "http_calls": 0,
                 "retries": 0,
                 "prompt_tokens": 0,
@@ -1221,22 +1264,43 @@ class LLMMergeJudge:
             if key not in cached_decisions:
                 pending.append((prop, item))
 
-        client = self._get_client() if pending else None
+        already_cached = len(candidates) - len(pending)
+        client = self._get_client() if (pending and max_batches != 0) else None
         calls_before = getattr(client, "call_count", 0) if client is not None else 0
         retries_before = getattr(client, "retry_count", 0) if client is not None else 0
         pt_before = getattr(client, "total_prompt_tokens", 0) if client is not None else 0
         ct_before = getattr(client, "total_completion_tokens", 0) if client is not None else 0
 
         t_start = time.perf_counter()
-        total_batches = (len(pending) + self.batch_size - 1) // self.batch_size
+        total_pending_batches = (len(pending) + self.batch_size - 1) // self.batch_size
+        batches_run = 0
+        queried_now = 0
+        stopped_reason = "completed"
+
         for b_idx, start in enumerate(range(0, len(pending), self.batch_size), start=1):
+            if max_batches is not None and batches_run >= max_batches:
+                stopped_reason = "max_batches_reached"
+                break
+            if max_spend_inr is not None and balance_fn is not None:
+                bal = balance_fn()
+                credits_inr = float(bal.get("credits_inr", 0.0))
+                key_usage = float(bal.get("key_usage_inr", 0.0))
+                if key_usage >= max_spend_inr or credits_inr <= 0.0:
+                    stopped_reason = "spend_cap_reached"
+                    break
+
             chunk = pending[start : start + self.batch_size]
             batch_items = [item for _, item in chunk]
             expected_ids = [item["id"] for item in batch_items]
             if progress_fn is not None:
+                target_batches = (
+                    min(total_pending_batches, max_batches)
+                    if max_batches is not None
+                    else total_pending_batches
+                )
                 progress_fn(
-                    f"[judge:{self.model_name}] batch {b_idx}/{total_batches} "
-                    f"({expected_ids[0]}..{expected_ids[-1]})..."
+                    f"[judge:{self.model_name}] batch {b_idx}/{target_batches} "
+                    f"(pending {total_pending_batches} total, {expected_ids[0]}..{expected_ids[-1]})..."
                 )
             prompt = format_judge_batch_prompt(batch_items)
             assert client is not None
@@ -1259,21 +1323,34 @@ class LLMMergeJudge:
                     "reason": verdict["reason"],
                 }
 
+            batches_run += 1
+            queried_now += len(chunk)
             if eff_cache is not None:
+                cache["batches_completed"] = int(cache.get("batches_completed", 0)) + 1
                 eff_cache.parent.mkdir(parents=True, exist_ok=True)
                 eff_cache.write_text(json.dumps(cache, indent=2), encoding="utf-8")
 
-            if self.inter_batch_sleep > 0 and (start + self.batch_size) < len(pending):
+            if (
+                self.inter_batch_sleep > 0
+                and (start + self.batch_size) < len(pending)
+                and (max_batches is None or batches_run < max_batches)
+            ):
                 time.sleep(self.inter_batch_sleep)
+        else:
+            if pending and max_batches is not None and batches_run >= max_batches and queried_now < len(pending):
+                stopped_reason = "max_batches_reached"
 
         run_elapsed = round(time.perf_counter() - t_start, 2)
-        if eff_cache is not None and pending:
+        if eff_cache is not None and queried_now > 0:
             cache["elapsed_sec"] = round(float(cache.get("elapsed_sec", 0.0)) + run_elapsed, 2)
             eff_cache.write_text(json.dumps(cache, indent=2), encoding="utf-8")
 
         decisions: list[JudgeCandidateDecision] = []
         for prop, item in zip(candidates, payload_items):
-            rec = cached_decisions[_proposal_cache_key(prop)]
+            key = _proposal_cache_key(prop)
+            if key not in cached_decisions:
+                continue
+            rec = cached_decisions[key]
             decisions.append(
                 JudgeCandidateDecision(
                     pair_id=item["id"],
@@ -1288,8 +1365,12 @@ class LLMMergeJudge:
         usage = {
             "model": self.model_name,
             "candidates_total": len(candidates),
-            "candidates_queried": len(pending),
-            "candidates_cached": len(candidates) - len(pending),
+            "candidates_judged": len(decisions),
+            "candidates_queried": queried_now,
+            "candidates_cached": already_cached,
+            "candidates_remaining": len(candidates) - len(decisions),
+            "batches_run": batches_run,
+            "stopped_reason": stopped_reason,
             "http_calls": (getattr(client, "call_count", 0) - calls_before) if client is not None else 0,
             "retries": (getattr(client, "retry_count", 0) - retries_before) if client is not None else 0,
             "prompt_tokens": (getattr(client, "total_prompt_tokens", 0) - pt_before) if client is not None else 0,
@@ -1489,6 +1570,9 @@ class EntityMerger:
         use_judge: bool = True,
         judge_cache_path: str | Path | None = None,
         judge_progress_fn: Callable[[str], None] | None = None,
+        max_batches: int | None = None,
+        max_spend_inr: float | None = None,
+        balance_fn: Callable[[], dict[str, Any]] | None = None,
     ) -> MergePipelineResult:
         """Dry-run candidate filtering and optional cloud judge verification without mutating graph."""
         total_pairs, stage1_count, candidates = self.filter_candidates_with_stats(
@@ -1536,8 +1620,12 @@ class EntityMerger:
                 judge_usage={
                     "model": self.judge.model_name,
                     "candidates_total": 0,
+                    "candidates_judged": 0,
                     "candidates_queried": 0,
                     "candidates_cached": 0,
+                    "candidates_remaining": 0,
+                    "batches_run": 0,
+                    "stopped_reason": "completed",
                     "http_calls": 0,
                     "retries": 0,
                     "prompt_tokens": 0,
@@ -1546,11 +1634,14 @@ class EntityMerger:
                 },
             )
 
-        decisions, usage = self.judge.adjudicate(
+        decisions, usage = self.judge.adjudicate(  # type: ignore[call-arg]
             candidates,
             lookup,
             progress_fn=judge_progress_fn,
             cache_path=judge_cache_path,
+            max_batches=max_batches,
+            max_spend_inr=max_spend_inr,
+            balance_fn=balance_fn,
         )
         accepted: list[MergeProposal] = []
         rejected: list[JudgeCandidateDecision] = []

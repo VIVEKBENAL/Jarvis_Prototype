@@ -303,6 +303,122 @@ def test_stage1_end_to_end_copy_preflight_judge_selective_apply_and_unmerge(
     assert len(KnowledgeGraph.load(work_db).nodes) == 8
 
 
+def test_max_batches_checkpoint_resumes_without_double_paying_and_enforces_spend_cap(
+    tmp_path: Path,
+) -> None:
+    src_db = tmp_path / "src.db"
+    work_db = tmp_path / "work.db"
+    kg = KnowledgeGraph(GraphConfig())
+    kg.add_triple(Triple("NN", "is", "model", source_text="NN is a model."))
+    kg.add_triple(Triple("neural network", "is", "model", source_text="A neural network is a model."))
+    kg.add_triple(Triple("CPU", "is", "chip", source_text="A CPU is a chip."))
+    kg.add_triple(
+        Triple("central processing unit", "is", "chip", source_text="Central processing unit is a chip.")
+    )
+    kg.save(src_db)
+    prepare_work_db_copy(src_db, work_db)
+
+    bi_scorer = _DummyEmbeddingScorer(
+        {
+            "NN": [1.0, 0.0, 0.0],
+            "neural network": [0.99, 0.14, 0.0],
+            "CPU": [0.0, 1.0, 0.0],
+            "central processing unit": [0.0, 0.99, 0.14],
+        }
+    )
+    ce_scorer = CallablePairScorer(
+        lambda a, b: 0.95
+        if {a.lower(), b.lower()} in ({"nn", "neural network"}, {"cpu", "central processing unit"})
+        else 0.05
+    )
+
+    queried_pairs: list[tuple[str, str]] = []
+
+    def fake_judge(prompt: str, _sys: str = "") -> str:
+        items = json.loads(prompt.split("\n\n", 1)[1])
+        out = []
+        for it in items:
+            queried_pairs.append((it["term_a"].lower(), it["term_b"].lower()))
+            out.append({"id": it["id"], "reason": "Equiv.", "same_concept": True})
+        return json.dumps(out)
+
+    judge_cache = tmp_path / "judge_cache.json"
+    candidates_cache = tmp_path / "candidates.json"
+    proposals_cache = tmp_path / "proposals_cache.json"
+    proposals_report = tmp_path / "proposals_report.json"
+
+    merger = EntityMerger(
+        bi_scorer,
+        threshold=0.55,
+        verifier=ce_scorer,
+        verifier_threshold=0.50,
+        judge=LLMMergeJudge(CallableLLMClient(fake_judge), batch_size=1, inter_batch_sleep=0.0),
+    )
+
+    balances = iter(
+        [
+            {"credits_inr": 47.0, "key_usage_inr": 3.0, "key_limit_inr": 50.0},
+            {"credits_inr": 47.0, "key_usage_inr": 3.0, "key_limit_inr": 50.0},
+            {"credits_inr": 46.9, "key_usage_inr": 3.1, "key_limit_inr": 50.0},
+        ]
+    )
+    r1 = run_stage1_judge_dry_run(
+        work_db=work_db,
+        candidates_cache_path=candidates_cache,
+        judge_cache_path=judge_cache,
+        proposals_cache_path=proposals_cache,
+        proposals_report_path=proposals_report,
+        stage2_threshold=0.50,
+        judge_batch_size=1,
+        max_batches=1,
+        max_total_spend_inr=50.0,
+        merger=merger,
+        balance_fn=lambda: next(balances),
+    )
+    assert len(queried_pairs) == 1
+    assert r1["usage"]["batches_run"] == 1
+    assert r1["usage"]["stopped_reason"] == "max_batches_reached"
+    assert r1["summary"]["candidates_judged_so_far"] == 1
+    assert r1["summary"]["candidates_remaining"] == 1
+    assert r1["billing"]["actual_run_cost_inr"] == pytest.approx(0.1)
+
+    # Second run resumes from cache without re-querying pair 1, then stops when spend reaches ₹50 cap
+    r2 = run_stage1_judge_dry_run(
+        work_db=work_db,
+        candidates_cache_path=candidates_cache,
+        judge_cache_path=judge_cache,
+        proposals_cache_path=proposals_cache,
+        proposals_report_path=proposals_report,
+        stage2_threshold=0.50,
+        judge_batch_size=1,
+        max_batches=5,
+        max_total_spend_inr=50.0,
+        merger=merger,
+        balance_fn=lambda: {"credits_inr": 0.0, "key_usage_inr": 50.0, "key_limit_inr": 50.0},
+    )
+    assert len(queried_pairs) == 1  # Zero extra paid API calls made once spend cap hit!
+    assert r2["usage"]["stopped_reason"] == "spend_cap_reached"
+
+    # With budget available, only the 2nd pair is queried (never paying twice for the 1st!)
+    r3 = run_stage1_judge_dry_run(
+        work_db=work_db,
+        candidates_cache_path=candidates_cache,
+        judge_cache_path=judge_cache,
+        proposals_cache_path=proposals_cache,
+        proposals_report_path=proposals_report,
+        stage2_threshold=0.50,
+        judge_batch_size=1,
+        max_batches=5,
+        max_total_spend_inr=50.0,
+        merger=merger,
+        balance_fn=lambda: {"credits_inr": 40.0, "key_usage_inr": 10.0, "key_limit_inr": 50.0},
+    )
+    assert len(queried_pairs) == 2
+    assert r3["usage"]["candidates_cached"] == 1
+    assert r3["usage"]["candidates_queried"] == 1
+    assert r3["usage"]["stopped_reason"] == "completed"
+
+
 def test_parse_index_selection_and_copy_guard(tmp_path: Path) -> None:
     assert parse_index_selection("all", 3) == [0, 1, 2]
     assert parse_index_selection("0, 2-4, 2", 6) == [0, 2, 3, 4]

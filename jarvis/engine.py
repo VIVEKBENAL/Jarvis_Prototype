@@ -254,6 +254,9 @@ class Jarvis:
         use_judge: bool = True,
         judge_cache_path: str | Path | None = None,
         judge_progress_fn: Callable[[str], None] | None = None,
+        max_batches: int | None = None,
+        max_spend_inr: float | None = None,
+        balance_fn: Callable[[], dict[str, Any]] | None = None,
     ) -> MergePipelineResult:
         """Dry-run multi-stage entity merge proposals without modifying the graph."""
         merger = self._resolve_merger(scorer=scorer, threshold=threshold)
@@ -268,6 +271,9 @@ class Jarvis:
             use_judge=use_judge,
             judge_cache_path=judge_cache_path,
             judge_progress_fn=judge_progress_fn,
+            max_batches=max_batches,
+            max_spend_inr=max_spend_inr,
+            balance_fn=balance_fn,
         )
 
     def propose_merges(

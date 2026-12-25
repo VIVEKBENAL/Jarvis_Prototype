@@ -26,6 +26,7 @@ from jarvis.merging import (
     EntityMerger,
     build_design_b_merger,
     build_node_source_sentence_lookup,
+    fetch_aicredits_balance,
 )
 from jarvis.models import MergeProposal
 
@@ -235,18 +236,26 @@ def run_stage1_judge_dry_run(
     proposals_cache_path: Path = DEFAULT_PROPOSALS_CACHE,
     proposals_report_path: Path = DEFAULT_PROPOSALS_REPORT,
     stage1_threshold: float = DEFAULT_DESIGN_B_STAGE1_THRESHOLD,
-    stage2_threshold: float = DEFAULT_DESIGN_B_STAGE2_THRESHOLD,
+    stage2_threshold: float = 0.50,
     judge_model: str = DEFAULT_JUDGE_MODEL,
     judge_batch_size: int = 10,
+    max_batches: int | None = None,
+    max_total_spend_inr: float = 50.0,
     judge_client: LLMClient | Callable[..., str] | None = None,
     merger: EntityMerger | None = None,
+    balance_fn: Callable[[], dict[str, Any]] | None = None,
     progress_fn: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
-    """Run the frozen DeepSeek judge on the local 0.55/0.20 survivors in strict dry-run mode."""
+    """Run the frozen DeepSeek judge on filtered survivors in strict dry-run mode with spend cap."""
     if not work_db.is_file():
         raise FileNotFoundError(
             f"Working copy DB not found ({work_db}); run --plan first to create copy from data/corpus.db"
         )
+
+    eff_balance_fn = balance_fn
+    if eff_balance_fn is None and judge_client is None:
+        eff_balance_fn = fetch_aicredits_balance
+    balance_before = eff_balance_fn() if eff_balance_fn is not None else None
 
     active_merger = merger or build_design_b_merger(
         stage1_threshold=stage1_threshold,
@@ -266,16 +275,27 @@ def run_stage1_judge_dry_run(
         sentence_lookup: dict[str, str] | None = None
         if candidates_cache_path.is_file():
             cached = json.loads(candidates_cache_path.read_text(encoding="utf-8"))
-            cached_items = cached.get("candidates", [])
-            candidate_pairs = [
-                (str(c["source_id"]), str(c["target_id"])) for c in cached_items
-            ]
-            sentence_lookup = {}
-            for c in cached_items:
-                if c.get("source_sentence"):
-                    sentence_lookup[str(c["source_id"])] = str(c["source_sentence"])
-                if c.get("target_sentence"):
-                    sentence_lookup[str(c["target_id"])] = str(c["target_sentence"])
+            cached_s1 = float(cached.get("stage1_threshold", stage1_threshold))
+            cached_s2 = float(cached.get("stage2_threshold", stage2_threshold))
+            if cached_s1 <= stage1_threshold and cached_s2 <= stage2_threshold:
+                cached_items = [
+                    c
+                    for c in cached.get("candidates", [])
+                    if (c.get("stage1_score") is None or float(c["stage1_score"]) >= stage1_threshold)
+                    and (c.get("stage2_score") is None or float(c["stage2_score"]) >= stage2_threshold)
+                ]
+                cached_items.sort(
+                    key=lambda c: (-float(c.get("stage2_score", c["score"])), str(c["source_id"]), str(c["target_id"]))
+                )
+                candidate_pairs = [
+                    (str(c["source_id"]), str(c["target_id"])) for c in cached_items
+                ]
+                sentence_lookup = {}
+                for c in cached_items:
+                    if c.get("source_sentence"):
+                        sentence_lookup[str(c["source_id"])] = str(c["source_sentence"])
+                    if c.get("target_sentence"):
+                        sentence_lookup[str(c["target_id"])] = str(c["target_sentence"])
 
         result = jarvis.propose_merges_detailed(
             threshold=stage1_threshold,
@@ -286,6 +306,9 @@ def run_stage1_judge_dry_run(
             use_judge=True,
             judge_cache_path=judge_cache_path,
             judge_progress_fn=progress_fn or (lambda m: print(m, flush=True)),
+            max_batches=max_batches,
+            max_spend_inr=max_total_spend_inr,
+            balance_fn=eff_balance_fn,
         )
         # Dry-run invariant: graph must NOT change during proposal generation
         assert len(jarvis.graph.nodes) == node_before
@@ -293,6 +316,43 @@ def run_stage1_judge_dry_run(
         assert jarvis.graph.merge_history == []
     finally:
         jarvis.close()
+
+    balance_after = eff_balance_fn() if eff_balance_fn is not None else None
+    billing_summary: dict[str, Any] = {}
+    if balance_before is not None and balance_after is not None:
+        credits_before = float(balance_before["credits_inr"])
+        credits_after = float(balance_after["credits_inr"])
+        usage_before = float(balance_before["key_usage_inr"])
+        usage_after = float(balance_after["key_usage_inr"])
+        actual_run_cost = max(0.0, round(credits_before - credits_after, 6))
+        key_delta = max(0.0, round(usage_after - usage_before, 6))
+        queried_now = int(result.judge_usage.get("candidates_queried", 0))
+        judged_total = int(result.judge_usage.get("candidates_judged", 0))
+        remaining = int(result.judge_usage.get("candidates_remaining", 0))
+        total_cands = len(result.stage2_candidates)
+        batches_now = int(result.judge_usage.get("batches_run", 0))
+        # Use non-zero measured cost (prefer credits delta, cross-check key delta).
+        measured_cost = actual_run_cost if actual_run_cost > 0 else key_delta
+        cost_per_pair = (measured_cost / queried_now) if queried_now > 0 else 0.0
+        cost_per_batch = (measured_cost / batches_now) if batches_now > 0 else 0.0
+        proj_remaining = round(cost_per_pair * remaining, 4)
+        proj_full_run = round(cost_per_pair * total_cands, 4)
+        billing_summary = {
+            "credits_inr_before": round(credits_before, 6),
+            "credits_inr_after": round(credits_after, 6),
+            "actual_run_cost_inr": round(actual_run_cost, 6),
+            "key_usage_before_inr": round(usage_before, 6),
+            "key_usage_after_inr": round(usage_after, 6),
+            "key_usage_delta_inr": round(key_delta, 6),
+            "key_limit_inr": balance_after.get("key_limit_inr"),
+            "cost_per_pair_inr": round(cost_per_pair, 6),
+            "cost_per_batch_inr": round(cost_per_batch, 6),
+            "projected_remaining_cost_inr": proj_remaining,
+            "projected_total_run_cost_inr": proj_full_run,
+            "projected_total_key_usage_inr": round(usage_before + proj_full_run, 4),
+            "fits_remaining_balance": proj_remaining <= credits_after,
+            "fits_50_inr_key_cap_including_prior_spend": (usage_after + proj_remaining) <= max_total_spend_inr,
+        }
 
     proposals_dicts = [
         _proposal_to_dict(idx, p) for idx, p in enumerate(result.accepted_proposals)
@@ -320,13 +380,24 @@ def run_stage1_judge_dry_run(
     )
 
     report = {
-        "stage": "Stage 1 Judge Dry-Run (0.55/0.20 + DeepSeek v4.1 flash; auto_merge=False, dry_run=True)",
+        "stage": (
+            f"Stage 1 Judge Dry-Run ({stage1_threshold:.2f}/{stage2_threshold:.2f} "
+            f"+ {judge_model}; auto_merge=False, dry_run=True)"
+        ),
         "auto_merge": False,
         "dry_run": True,
+        "stage1_threshold": stage1_threshold,
+        "stage2_threshold": stage2_threshold,
+        "batch_size": judge_batch_size,
+        "max_batches_limit": max_batches,
+        "max_total_spend_inr": max_total_spend_inr,
         "judge_model": judge_model,
         "usage": result.judge_usage,
+        "billing": billing_summary,
         "summary": {
-            "stage2_candidates_evaluated": len(result.stage2_candidates),
+            "stage2_candidates_total": len(result.stage2_candidates),
+            "candidates_judged_so_far": len(result.judged_decisions),
+            "candidates_remaining": len(result.stage2_candidates) - len(result.judged_decisions),
             "proposed_merges_count": len(result.accepted_proposals),
             "rejected_by_judge_count": len(result.rejected_candidates),
         },
@@ -504,7 +575,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--source-db", type=Path, default=DEFAULT_SOURCE_DB)
     parser.add_argument("--work-db", type=Path, default=DEFAULT_WORK_DB)
     parser.add_argument("--corpus-dir", type=Path, default=DEFAULT_CORPUS_DIR)
+    parser.add_argument("--stage1-threshold", type=float, default=DEFAULT_DESIGN_B_STAGE1_THRESHOLD)
+    parser.add_argument("--stage2-threshold", type=float, default=0.50)
     parser.add_argument("--batch-size", type=int, default=10)
+    parser.add_argument("--max-batches", type=int, default=None)
+    parser.add_argument("--max-spend-inr", type=float, default=50.0)
     return parser
 
 
@@ -522,7 +597,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         report = run_stage1_judge_dry_run(
             work_db=args.work_db,
             corpus_dir=args.corpus_dir,
+            stage1_threshold=args.stage1_threshold,
+            stage2_threshold=args.stage2_threshold,
             judge_batch_size=args.batch_size,
+            max_batches=args.max_batches,
+            max_total_spend_inr=args.max_spend_inr,
         )
         print(json.dumps(report, indent=2))
         return 0
@@ -531,6 +610,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         source_db=args.source_db,
         work_db=args.work_db,
         corpus_dir=args.corpus_dir,
+        stage1_threshold=args.stage1_threshold,
+        stage2_threshold=args.stage2_threshold,
         judge_batch_size=args.batch_size,
     )
     print(json.dumps(report, indent=2))
