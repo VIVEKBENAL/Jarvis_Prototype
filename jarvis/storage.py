@@ -19,13 +19,15 @@ from .models import (
     ConceptNode,
     ContradictionRecord,
     KnowledgeEdge,
+    MergeRecord,
     Triple,
     from_utc_iso,
     to_utc_iso,
     utc_now,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+SUPPORTED_READ_VERSIONS = frozenset({1, SCHEMA_VERSION})
 
 _SECRET_KEY_RE = re.compile(
     r"(api[_-]?key|secret|token|password|passwd|bearer|credential|private[_-]?key|access[_-]?key|(?:^|[_-])auth(?:orization)?(?:$|[_-]))",
@@ -77,7 +79,22 @@ CREATE TABLE IF NOT EXISTS contradictions (
     existing_target TEXT NOT NULL,
     reason TEXT NOT NULL,
     resolution TEXT NOT NULL,
-    timestamp TEXT NOT NULL
+    timestamp TEXT NOT NULL,
+    merge_id TEXT
+);
+
+CREATE TABLE IF NOT EXISTS merges (
+    merge_id TEXT PRIMARY KEY,
+    seq INTEGER NOT NULL,
+    source_id TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    timestamp TEXT NOT NULL,
+    score REAL,
+    reason TEXT NOT NULL,
+    drop_self_loops INTEGER NOT NULL,
+    reverted INTEGER NOT NULL,
+    reverted_at TEXT,
+    payload_json TEXT NOT NULL
 );
 """
 
@@ -155,6 +172,7 @@ class SaveStats:
     edges_upserted: int = 0
     edges_deleted: int = 0
     contradictions_inserted: int = 0
+    merges_upserted: int = 0
 
 
 class SQLiteStorage:
@@ -201,6 +219,12 @@ class SQLiteStorage:
 
     def _ensure_schema(self, conn: sqlite3.Connection) -> None:
         conn.executescript(_SCHEMA_SQL)
+        cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(contradictions)").fetchall()
+        }
+        if "merge_id" not in cols:
+            conn.execute("ALTER TABLE contradictions ADD COLUMN merge_id TEXT")
 
     def _has_existing_metadata(self, conn: sqlite3.Connection) -> bool:
         row = conn.execute(
@@ -328,6 +352,7 @@ class SQLiteStorage:
                 rec.reason,
                 rec.resolution,
                 to_utc_iso(rec.timestamp),
+                rec.merge_id,
             )
             for rec in records
         ]
@@ -335,8 +360,58 @@ class SQLiteStorage:
             """
             INSERT INTO contradictions (
                 incoming_json, existing_source, existing_relation, existing_target,
-                reason, resolution, timestamp
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                reason, resolution, timestamp, merge_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            rows,
+        )
+        return len(rows)
+
+    def _upsert_merges(
+        self, conn: sqlite3.Connection, indexed_merges: list[tuple[int, MergeRecord]]
+    ) -> int:
+        if not indexed_merges:
+            return 0
+        rows = [
+            (
+                rec.merge_id,
+                seq,
+                rec.source_id,
+                rec.target_id,
+                to_utc_iso(rec.timestamp),
+                rec.score,
+                rec.reason,
+                1 if rec.drop_self_loops else 0,
+                1 if rec.reverted else 0,
+                to_utc_iso(rec.reverted_at) if rec.reverted_at is not None else None,
+                json.dumps(
+                    sanitize_config_dict(
+                        {
+                            "source_node_snapshot": rec.source_node_snapshot,
+                            "target_node_snapshot": rec.target_node_snapshot,
+                            "removed_edges_snapshot": rec.removed_edges_snapshot,
+                            "modified_edges_before": rec.modified_edges_before,
+                            "created_edge_keys": [list(k) for k in rec.created_edge_keys],
+                            "self_loops_dropped": [list(k) for k in rec.self_loops_dropped],
+                            "conflicts_detected": rec.conflicts_detected,
+                        }
+                    ),
+                    sort_keys=True,
+                ),
+            )
+            for seq, rec in indexed_merges
+        ]
+        conn.executemany(
+            """
+            INSERT INTO merges (
+                merge_id, seq, source_id, target_id, timestamp, score, reason,
+                drop_self_loops, reverted, reverted_at, payload_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(merge_id) DO UPDATE SET
+                seq = excluded.seq,
+                reverted = excluded.reverted,
+                reverted_at = excluded.reverted_at,
+                payload_json = excluded.payload_json
             """,
             rows,
         )
@@ -367,15 +442,20 @@ class SQLiteStorage:
                 conn.execute("DELETE FROM edges")
                 conn.execute("DELETE FROM nodes")
                 conn.execute("DELETE FROM contradictions")
+                conn.execute("DELETE FROM merges")
                 nodes_up = self._upsert_nodes(conn, list(graph.nodes.values()))
                 edges_up = self._upsert_edges(conn, list(graph.edges.values()))
                 contras = self._insert_contradictions(conn, list(graph.contradictions))
+                merges_up = self._upsert_merges(
+                    conn, list(enumerate(graph.merge_history))
+                )
                 self._upsert_metadata(conn, graph, extra_config=extra_config)
                 stats = SaveStats(
                     mode="full",
                     nodes_upserted=nodes_up,
                     edges_upserted=edges_up,
                     contradictions_inserted=contras,
+                    merges_upserted=merges_up,
                 )
             else:
                 edges_del = 0
@@ -393,6 +473,12 @@ class SQLiteStorage:
                     conn.executemany("DELETE FROM nodes WHERE id = ?", node_keys)
                     nodes_del = len(node_keys)
 
+                if graph._deleted_contradiction_merge_ids:
+                    conn.executemany(
+                        "DELETE FROM contradictions WHERE merge_id = ?",
+                        [(mid,) for mid in graph._deleted_contradiction_merge_ids],
+                    )
+
                 dirty_nodes = [
                     graph.nodes[nid] for nid in graph._dirty_nodes if nid in graph.nodes
                 ]
@@ -400,10 +486,16 @@ class SQLiteStorage:
                     graph.edges[key] for key in graph._dirty_edges if key in graph.edges
                 ]
                 new_contras = graph.contradictions[graph._persisted_contradiction_count :]
+                dirty_merges = [
+                    (seq, rec)
+                    for seq, rec in enumerate(graph.merge_history)
+                    if rec.merge_id in graph._dirty_merges
+                ]
 
                 nodes_up = self._upsert_nodes(conn, dirty_nodes)
                 edges_up = self._upsert_edges(conn, dirty_edges)
                 contras = self._insert_contradictions(conn, new_contras)
+                merges_up = self._upsert_merges(conn, dirty_merges)
                 self._upsert_metadata(conn, graph, extra_config=extra_config)
                 stats = SaveStats(
                     mode="incremental",
@@ -412,6 +504,7 @@ class SQLiteStorage:
                     edges_upserted=edges_up,
                     edges_deleted=edges_del,
                     contradictions_inserted=contras,
+                    merges_upserted=merges_up,
                 )
 
             conn.execute("COMMIT")
@@ -424,7 +517,7 @@ class SQLiteStorage:
         return stats
 
     def load(self) -> KnowledgeGraph:
-        """Load a KnowledgeGraph from SQLite, preserving weights, aliases, and UTC times."""
+        """Load a KnowledgeGraph from SQLite, preserving weights, aliases, merges, and UTC times."""
         if not self._is_memory and not self.db_path.exists():
             raise FileNotFoundError(f"SQLite database not found: {self.db_path}")
 
@@ -440,7 +533,7 @@ class SQLiteStorage:
         if version_str is None:
             raise ValueError("Missing schema_version in database metadata")
         version = int(version_str)
-        if version != SCHEMA_VERSION:
+        if version not in SUPPORTED_READ_VERSIONS:
             raise ValueError(
                 f"Unsupported JARVIS schema_version {version}; expected {SCHEMA_VERSION}"
             )
@@ -477,6 +570,11 @@ class SQLiteStorage:
             )
             graph.restore_edge(edge)
 
+        contra_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(contradictions)").fetchall()
+        }
+        has_merge_id = "merge_id" in contra_cols
         for row in conn.execute("SELECT * FROM contradictions ORDER BY id ASC").fetchall():
             inc = json.loads(row["incoming_json"])
             graph.contradictions.append(
@@ -497,8 +595,47 @@ class SQLiteStorage:
                     reason=row["reason"],
                     resolution=row["resolution"],
                     timestamp=from_utc_iso(row["timestamp"]),
+                    merge_id=row["merge_id"] if has_merge_id else None,
                 )
             )
+
+        has_merges_table = (
+            conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='merges'"
+            ).fetchone()
+            is not None
+        )
+        if has_merges_table:
+            for row in conn.execute("SELECT * FROM merges ORDER BY seq ASC").fetchall():
+                payload = json.loads(row["payload_json"])
+                graph.restore_merge(
+                    MergeRecord(
+                        merge_id=row["merge_id"],
+                        source_id=row["source_id"],
+                        target_id=row["target_id"],
+                        timestamp=from_utc_iso(row["timestamp"]),
+                        score=float(row["score"]) if row["score"] is not None else None,
+                        reason=row["reason"],
+                        drop_self_loops=bool(row["drop_self_loops"]),
+                        reverted=bool(row["reverted"]),
+                        reverted_at=(
+                            from_utc_iso(row["reverted_at"])
+                            if row["reverted_at"] is not None
+                            else None
+                        ),
+                        source_node_snapshot=payload.get("source_node_snapshot", {}),
+                        target_node_snapshot=payload.get("target_node_snapshot", {}),
+                        removed_edges_snapshot=payload.get("removed_edges_snapshot", []),
+                        modified_edges_before=payload.get("modified_edges_before", []),
+                        created_edge_keys=[
+                            tuple(k) for k in payload.get("created_edge_keys", [])
+                        ],
+                        self_loops_dropped=[
+                            tuple(k) for k in payload.get("self_loops_dropped", [])
+                        ],
+                        conflicts_detected=payload.get("conflicts_detected", []),
+                    )
+                )
 
         graph.mark_clean(sync_origin=self._storage_id)
         return graph
