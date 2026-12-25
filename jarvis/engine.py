@@ -23,10 +23,18 @@ from .models import (
     KnowledgeEdge,
     MergeProposal,
     MergeRecord,
+    QueryFact,
     QueryResult,
     Triple,
 )
 from .query import BFSQueryConfig, BFSQueryEngine
+from .reasoning import (
+    DerivedFact,
+    FactExplanation,
+    ReasoningConfig,
+    ReasoningEngine,
+    ReasoningRunResult,
+)
 from .storage import SQLiteStorage, SaveStats
 
 _ANSWER_SYSTEM_PROMPT = (
@@ -74,6 +82,8 @@ class Jarvis:
         strict_llm: bool = False,
         llm_timeout: float | None = None,
         dotenv_path: str | Path | None = ".env",
+        reasoning_config: ReasoningConfig | None = None,
+        auto_reason: bool = True,
     ) -> None:
         if llm_client is None and auto_detect_llm:
             llm_client = auto_detect_llm_client(
@@ -107,6 +117,13 @@ class Jarvis:
 
         self.extractor = TripleExtractor(
             llm_client=self.llm_client, strict=self.strict_llm
+        )
+        self.auto_reason = bool(auto_reason)
+        self.reasoning_engine = ReasoningEngine(self.graph, config=reasoning_config)
+        self._last_reasoned_seq: int = (
+            self.graph._mutation_seq
+            if (self.graph.derived_facts or not self.graph.edges)
+            else -1
         )
         self.query_engine = BFSQueryEngine(self.graph, config=query_config)
         self.preprocessor = preprocessor
@@ -361,6 +378,34 @@ class Jarvis:
         self._maybe_flush()
         return rec
 
+    def _sync_reasoning(self) -> None:
+        if (
+            self.auto_reason
+            and self.reasoning_engine.config.enabled
+            and self._last_reasoned_seq != self.graph._mutation_seq
+        ):
+            self.reasoning_engine.run()
+            self._last_reasoned_seq = self.graph._mutation_seq
+
+    def reason(
+        self, config: ReasoningConfig | None = None
+    ) -> ReasoningRunResult:
+        """Run symbolic forward chaining over stored graph facts."""
+        res = self.reasoning_engine.run(config=config)
+        self._last_reasoned_seq = self.graph._mutation_seq
+        self._maybe_flush()
+        return res
+
+    def explain(
+        self,
+        fact: DerivedFact | KnowledgeEdge | Triple | tuple[str, str, str],
+        *,
+        corpus_dir: str | Path | None = None,
+    ) -> FactExplanation:
+        """Return derivation chain down to stored facts and source sentences."""
+        self._sync_reasoning()
+        return self.reasoning_engine.explain(fact, corpus_dir=corpus_dir)
+
     def query(
         self,
         question: str,
@@ -368,14 +413,23 @@ class Jarvis:
         max_nodes: int | None = None,
         max_edges: int | None = None,
         reinforce: bool | None = None,
+        use_reasoning: bool | None = None,
     ) -> QueryResult:
         """Activate and traverse the sparse subgraph relevant to question."""
+        do_reasoning = (
+            self.query_engine.config.use_reasoning
+            if use_reasoning is None
+            else bool(use_reasoning)
+        ) and self.reasoning_engine.config.enabled
+        if do_reasoning:
+            self._sync_reasoning()
         res = self.query_engine.query(
             question,
             max_depth=max_depth,
             max_nodes=max_nodes,
             max_edges=max_edges,
             reinforce=reinforce,
+            use_reasoning=use_reasoning,
         )
         self._maybe_flush()
         return res
@@ -386,6 +440,7 @@ class Jarvis:
         max_depth: int | None = None,
         max_nodes: int | None = None,
         max_edges: int | None = None,
+        use_reasoning: bool | None = None,
     ) -> AnswerResult:
         """Retrieve sparse subgraph context and synthesize an answer via LLM or fallback."""
         result = self.query(
@@ -393,6 +448,7 @@ class Jarvis:
             max_depth=max_depth,
             max_nodes=max_nodes,
             max_edges=max_edges,
+            use_reasoning=use_reasoning,
         )
 
         if self.llm_client is not None and result.context:

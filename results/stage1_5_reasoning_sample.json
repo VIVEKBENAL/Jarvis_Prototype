@@ -1,0 +1,2399 @@
+{
+  "source_db": "data/corpus_stage1_copy.db",
+  "work_db": "data/corpus_stage1_reasoning.db",
+  "source_db_unchanged": true,
+  "migrated_from_version": "2",
+  "schema_version": 3,
+  "expected_schema_version": 3,
+  "graph_stats": {
+    "node_count": 3603,
+    "edge_count": 3449,
+    "contradiction_count": 0,
+    "merge_count": 165,
+    "derived_fact_count": 91,
+    "inference_conflict_count": 0,
+    "avg_weight": 0.9719141664250508,
+    "max_weight": 2.36798,
+    "min_weight": 0.7
+  },
+  "derived_count": 91,
+  "counts_by_rule": {
+    "is_a_transitivity": 45,
+    "part_of_transitivity": 2,
+    "has_property_inheritance": 21,
+    "symmetric": 23
+  },
+  "counts_by_depth": {
+    "1": 87,
+    "2": 4
+  },
+  "conflict_count": 0,
+  "override_count": 0,
+  "truncated": false,
+  "elapsed_seconds": 0.010953200000002994,
+  "roundtrip_persistence_ok": true,
+  "save_mode": "incremental",
+  "llm_calls": 0,
+  "config": {
+    "enabled": true,
+    "enable_is_a_transitivity": true,
+    "enable_part_of_transitivity": true,
+    "enable_has_property_inheritance": true,
+    "enable_symmetric": true,
+    "max_depth": 3,
+    "max_derived_facts": 5000,
+    "confidence_decay": 0.85,
+    "is_a_relations": [
+      "classified_as",
+      "is_a",
+      "is_form_of",
+      "is_subclass_of",
+      "is_type_of",
+      "type_of"
+    ],
+    "part_of_relations": [
+      "component_of",
+      "is_core_part_of",
+      "is_part_of",
+      "part_of"
+    ],
+    "has_property_relations": [
+      "has",
+      "has_advantage",
+      "has_architecture",
+      "has_block_length",
+      "has_capability",
+      "has_clock_rate",
+      "has_code_rate",
+      "has_complexity",
+      "has_cost",
+      "has_data_bit",
+      "has_distance",
+      "has_generator_matrix",
+      "has_goal",
+      "has_hamming_distance",
+      "has_integer_range",
+      "has_length",
+      "has_message_length",
+      "has_minimum_distance",
+      "has_network_topology",
+      "has_objective",
+      "has_output",
+      "has_parameter",
+      "has_parity_bit",
+      "has_parity_check_matrix",
+      "has_physical_topology",
+      "has_practical_performance_gain_of",
+      "has_property",
+      "has_rate",
+      "has_reach",
+      "has_running_time",
+      "has_size",
+      "has_space_requirement",
+      "has_speed",
+      "has_time_requirement",
+      "has_transmission_speed"
+    ],
+    "symmetric_relations": [
+      "alternative_to",
+      "connected_to",
+      "contrasts_with",
+      "differs_from",
+      "distinct_from",
+      "equivalent_to",
+      "interacts_with",
+      "interconnected_with",
+      "opposite_of",
+      "synonymous_with"
+    ],
+    "functional_relations": []
+  },
+  "conflicts": [],
+  "sample_seed": 42,
+  "sample_size": 50,
+  "sample_counts_by_rule": {
+    "has_property_inheritance": 21,
+    "part_of_transitivity": 2,
+    "is_a_transitivity": 19,
+    "symmetric": 8
+  },
+  "sample": [
+    {
+      "index": 1,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "battery-backed RAM",
+        "relation": "has",
+        "object": "limited non-volatile duration",
+        "subject_id": "battery-backed ram",
+        "object_id": "limited non-volatile duration"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.850] (battery-backed RAM, has, limited non-volatile duration)\n  [stored] (battery-backed RAM, is_a, semi-volatile memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_2 | A typical goal when using a semi-volatile memory is to provide the high performance and durability associated with volatile memories while providing some benefits of non-volatile memory.'\n  [stored] (semi-volatile memory, has, limited non-volatile duration) [conf=1.000] | src: 'Computer_memory.txt::chunk_2 | The term is used to describe a memory that has some limited non-volatile duration after power is removed, but then data is ultimately lost.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "battery-backed ram",
+            "is_a",
+            "semi-volatile memory"
+          ],
+          "subject": "battery-backed RAM",
+          "relation": "is_a",
+          "object": "semi-volatile memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_2 | A typical goal when using a semi-volatile memory is to provide the high performance and durability associated with volatile memories while providing some benefits of non-volatile memory."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "semi-volatile memory",
+            "has",
+            "limited non-volatile duration"
+          ],
+          "subject": "semi-volatile memory",
+          "relation": "has",
+          "object": "limited non-volatile duration",
+          "source_texts": [
+            "Computer_memory.txt::chunk_2 | The term is used to describe a memory that has some limited non-volatile duration after power is removed, but then data is ultimately lost."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 2,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "h",
+        "relation": "has_property",
+        "object": "pairwise linearly independent column",
+        "subject_id": "h",
+        "object_id": "pairwise linearly independent column"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.850] (h, has_property, pairwise linearly independent column)\n  [stored] (h, is_a, parity-check matrix) [conf=1.000] | src: 'Hamming_code.txt::chunk_5 | and \ud835\udc07:=(AIn\u2212k) is called a parity-check matrix.'\n  [stored] (parity-check matrix, has_property, pairwise linearly independent column) [conf=1.000] | src: 'Hamming_code.txt::chunk_0 | For each integer r \u2265 2 there is a code-word with block length n = 2r \u2212 1 and message length k = 2r \u2212 r \u2212 1. Hence the rate of Hamming codes is R = k / n = 1 \u2212 r / (2r \u2212 1), which is the highest possible for codes with minimum distance of three (i.e., the minimal number of bit changes needed to go from any code word to any other code word is three) and block length 2r \u2212 1. The parity-check matrix of a Hamming code is constructed by listing all columns of length r that are non-zero, which means that the dual code of the Hamming code is the shortened Hadamard code, also known as a Simplex code.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "h",
+            "is_a",
+            "parity-check matrix"
+          ],
+          "subject": "h",
+          "relation": "is_a",
+          "object": "parity-check matrix",
+          "source_texts": [
+            "Hamming_code.txt::chunk_5 | and \ud835\udc07:=(AIn\u2212k) is called a parity-check matrix."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "parity-check matrix",
+            "has_property",
+            "pairwise linearly independent column"
+          ],
+          "subject": "parity-check matrix",
+          "relation": "has_property",
+          "object": "pairwise linearly independent column",
+          "source_texts": [
+            "Hamming_code.txt::chunk_0 | For each integer r \u2265 2 there is a code-word with block length n = 2r \u2212 1 and message length k = 2r \u2212 r \u2212 1. Hence the rate of Hamming codes is R = k / n = 1 \u2212 r / (2r \u2212 1), which is the highest possible for codes with minimum distance of three (i.e., the minimal number of bit changes needed to go from any code word to any other code word is three) and block length 2r \u2212 1. The parity-check matrix of a Hamming code is constructed by listing all columns of length r that are non-zero, which means that the dual code of the Hamming code is the shortened Hadamard code, also known as a Simplex code."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 3,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "nvSRAM",
+        "relation": "has",
+        "object": "limited non-volatile duration",
+        "subject_id": "nvsram",
+        "object_id": "limited non-volatile duration"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.850] (nvSRAM, has, limited non-volatile duration)\n  [stored] (nvSRAM, is_a, semi-volatile memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_2 | A typical goal when using a semi-volatile memory is to provide the high performance and durability associated with volatile memories while providing some benefits of non-volatile memory.'\n  [stored] (semi-volatile memory, has, limited non-volatile duration) [conf=1.000] | src: 'Computer_memory.txt::chunk_2 | The term is used to describe a memory that has some limited non-volatile duration after power is removed, but then data is ultimately lost.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "nvsram",
+            "is_a",
+            "semi-volatile memory"
+          ],
+          "subject": "nvSRAM",
+          "relation": "is_a",
+          "object": "semi-volatile memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_2 | A typical goal when using a semi-volatile memory is to provide the high performance and durability associated with volatile memories while providing some benefits of non-volatile memory."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "semi-volatile memory",
+            "has",
+            "limited non-volatile duration"
+          ],
+          "subject": "semi-volatile memory",
+          "relation": "has",
+          "object": "limited non-volatile duration",
+          "source_texts": [
+            "Computer_memory.txt::chunk_2 | The term is used to describe a memory that has some limited non-volatile duration after power is removed, but then data is ultimately lost."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": false
+    },
+    {
+      "index": 4,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "triple repetition code",
+        "relation": "has_block_length",
+        "object": "2r - 1",
+        "subject_id": "triple repetition code",
+        "object_id": "2r - 1"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.850] (triple repetition code, has_block_length, 2r - 1)\n  [stored] (triple repetition code, is_a, Hamming code) [conf=1.000] | src: 'Hamming_code.txt::chunk_1 | This triple repetition code is a Hamming code with m = 2, since there are two parity bits, and 22 \u2212 2 \u2212 1 = 1 data bit.'\n  [stored] (Hamming code, has_block_length, 2r - 1) [conf=1.000] | src: 'Hamming_code.txt::chunk_0 | In computer science and telecommunications, Hamming codes are a family of linear error-correcting codes.Hamming codes can detect one-and two-bit errors, or correct one-bit errors without detection of uncorrected errors.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "triple repetition code",
+            "is_a",
+            "hamming code"
+          ],
+          "subject": "triple repetition code",
+          "relation": "is_a",
+          "object": "Hamming code",
+          "source_texts": [
+            "Hamming_code.txt::chunk_1 | This triple repetition code is a Hamming code with m = 2, since there are two parity bits, and 22 \u2212 2 \u2212 1 = 1 data bit."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "hamming code",
+            "has_block_length",
+            "2r - 1"
+          ],
+          "subject": "Hamming code",
+          "relation": "has_block_length",
+          "object": "2r - 1",
+          "source_texts": [
+            "Hamming_code.txt::chunk_0 | In computer science and telecommunications, Hamming codes are a family of linear error-correcting codes.Hamming codes can detect one-and two-bit errors, or correct one-bit errors without detection of uncorrected errors."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": false
+    },
+    {
+      "index": 5,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "triple repetition code",
+        "relation": "has_message_length",
+        "object": "2r - r - 1",
+        "subject_id": "triple repetition code",
+        "object_id": "2r - r - 1"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.850] (triple repetition code, has_message_length, 2r - r - 1)\n  [stored] (triple repetition code, is_a, Hamming code) [conf=1.000] | src: 'Hamming_code.txt::chunk_1 | This triple repetition code is a Hamming code with m = 2, since there are two parity bits, and 22 \u2212 2 \u2212 1 = 1 data bit.'\n  [stored] (Hamming code, has_message_length, 2r - r - 1) [conf=1.000] | src: 'Hamming_code.txt::chunk_0 | In computer science and telecommunications, Hamming codes are a family of linear error-correcting codes.Hamming codes can detect one-and two-bit errors, or correct one-bit errors without detection of uncorrected errors.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "triple repetition code",
+            "is_a",
+            "hamming code"
+          ],
+          "subject": "triple repetition code",
+          "relation": "is_a",
+          "object": "Hamming code",
+          "source_texts": [
+            "Hamming_code.txt::chunk_1 | This triple repetition code is a Hamming code with m = 2, since there are two parity bits, and 22 \u2212 2 \u2212 1 = 1 data bit."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "hamming code",
+            "has_message_length",
+            "2r - r - 1"
+          ],
+          "subject": "Hamming code",
+          "relation": "has_message_length",
+          "object": "2r - r - 1",
+          "source_texts": [
+            "Hamming_code.txt::chunk_0 | In computer science and telecommunications, Hamming codes are a family of linear error-correcting codes.Hamming codes can detect one-and two-bit errors, or correct one-bit errors without detection of uncorrected errors."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": false
+    },
+    {
+      "index": 6,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "triple repetition code",
+        "relation": "has_minimum_distance",
+        "object": "3",
+        "subject_id": "triple repetition code",
+        "object_id": "3"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.850] (triple repetition code, has_minimum_distance, 3)\n  [stored] (triple repetition code, is_a, Hamming code) [conf=1.000] | src: 'Hamming_code.txt::chunk_1 | This triple repetition code is a Hamming code with m = 2, since there are two parity bits, and 22 \u2212 2 \u2212 1 = 1 data bit.'\n  [stored] (Hamming code, has_minimum_distance, 3) [conf=1.000] | src: 'Hamming_code.txt::chunk_4 | Hamming codes have a minimum distance of 3, which means that the decoder can detect and correct a single error, but it cannot distinguish a double bit error of some codeword from a single bit error of a different codeword.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "triple repetition code",
+            "is_a",
+            "hamming code"
+          ],
+          "subject": "triple repetition code",
+          "relation": "is_a",
+          "object": "Hamming code",
+          "source_texts": [
+            "Hamming_code.txt::chunk_1 | This triple repetition code is a Hamming code with m = 2, since there are two parity bits, and 22 \u2212 2 \u2212 1 = 1 data bit."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "hamming code",
+            "has_minimum_distance",
+            "3"
+          ],
+          "subject": "Hamming code",
+          "relation": "has_minimum_distance",
+          "object": "3",
+          "source_texts": [
+            "Hamming_code.txt::chunk_4 | Hamming codes have a minimum distance of 3, which means that the decoder can detect and correct a single error, but it cannot distinguish a double bit error of some codeword from a single bit error of a different codeword."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 7,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "triple repetition code",
+        "relation": "has_minimum_distance",
+        "object": "three",
+        "subject_id": "triple repetition code",
+        "object_id": "three"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.850] (triple repetition code, has_minimum_distance, three)\n  [stored] (triple repetition code, is_a, Hamming code) [conf=1.000] | src: 'Hamming_code.txt::chunk_1 | This triple repetition code is a Hamming code with m = 2, since there are two parity bits, and 22 \u2212 2 \u2212 1 = 1 data bit.'\n  [stored] (Hamming code, has_minimum_distance, three) [conf=1.000] | src: 'Hamming_code.txt::chunk_0 | Hamming codes are perfect codes, that is, they achieve the highest possible rate for codes with their block length and minimum distance of three.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "triple repetition code",
+            "is_a",
+            "hamming code"
+          ],
+          "subject": "triple repetition code",
+          "relation": "is_a",
+          "object": "Hamming code",
+          "source_texts": [
+            "Hamming_code.txt::chunk_1 | This triple repetition code is a Hamming code with m = 2, since there are two parity bits, and 22 \u2212 2 \u2212 1 = 1 data bit."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "hamming code",
+            "has_minimum_distance",
+            "three"
+          ],
+          "subject": "Hamming code",
+          "relation": "has_minimum_distance",
+          "object": "three",
+          "source_texts": [
+            "Hamming_code.txt::chunk_0 | Hamming codes are perfect codes, that is, they achieve the highest possible rate for codes with their block length and minimum distance of three."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 8,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "triple repetition code",
+        "relation": "has_rate",
+        "object": "1 - r / (2r - 1)",
+        "subject_id": "triple repetition code",
+        "object_id": "1 - r / (2r - 1)"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.850] (triple repetition code, has_rate, 1 - r / (2r - 1))\n  [stored] (triple repetition code, is_a, Hamming code) [conf=1.000] | src: 'Hamming_code.txt::chunk_1 | This triple repetition code is a Hamming code with m = 2, since there are two parity bits, and 22 \u2212 2 \u2212 1 = 1 data bit.'\n  [stored] (Hamming code, has_rate, 1 - r / (2r - 1)) [conf=1.000] | src: 'Hamming_code.txt::chunk_0 | In computer science and telecommunications, Hamming codes are a family of linear error-correcting codes.Hamming codes can detect one-and two-bit errors, or correct one-bit errors without detection of uncorrected errors.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "triple repetition code",
+            "is_a",
+            "hamming code"
+          ],
+          "subject": "triple repetition code",
+          "relation": "is_a",
+          "object": "Hamming code",
+          "source_texts": [
+            "Hamming_code.txt::chunk_1 | This triple repetition code is a Hamming code with m = 2, since there are two parity bits, and 22 \u2212 2 \u2212 1 = 1 data bit."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "hamming code",
+            "has_rate",
+            "1 - r / (2r - 1)"
+          ],
+          "subject": "Hamming code",
+          "relation": "has_rate",
+          "object": "1 - r / (2r - 1)",
+          "source_texts": [
+            "Hamming_code.txt::chunk_0 | In computer science and telecommunications, Hamming codes are a family of linear error-correcting codes.Hamming codes can detect one-and two-bit errors, or correct one-bit errors without detection of uncorrected errors."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": false
+    },
+    {
+      "index": 9,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.8245,
+      "fact": {
+        "subject": "AVL tree",
+        "relation": "has",
+        "object": "root",
+        "subject_id": "avl tree",
+        "object_id": "root"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.825] (AVL tree, has, root)\n  [stored] (AVL tree, is_a, tree) [conf=0.980] | src: 'Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees.'\n  [stored] (tree, has, root) [conf=0.970] | src: 'Data_structure.txt::chunk_1 | A tree consists of nodes connected by edges, with one node being the root and all other nodes forming subtrees.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "avl tree",
+            "is_a",
+            "tree"
+          ],
+          "subject": "AVL tree",
+          "relation": "is_a",
+          "object": "tree",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees."
+          ],
+          "confidence": 0.98
+        },
+        {
+          "edge_key": [
+            "tree",
+            "has",
+            "root"
+          ],
+          "subject": "tree",
+          "relation": "has",
+          "object": "root",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | A tree consists of nodes connected by edges, with one node being the root and all other nodes forming subtrees."
+          ],
+          "confidence": 0.97
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 10,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.8245,
+      "fact": {
+        "subject": "B-tree",
+        "relation": "has",
+        "object": "root",
+        "subject_id": "b-tree",
+        "object_id": "root"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.825] (B-tree, has, root)\n  [stored] (B-tree, is_a, tree) [conf=0.980] | src: 'Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees.'\n  [stored] (tree, has, root) [conf=0.970] | src: 'Data_structure.txt::chunk_1 | A tree consists of nodes connected by edges, with one node being the root and all other nodes forming subtrees.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "b-tree",
+            "is_a",
+            "tree"
+          ],
+          "subject": "B-tree",
+          "relation": "is_a",
+          "object": "tree",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees."
+          ],
+          "confidence": 0.98
+        },
+        {
+          "edge_key": [
+            "tree",
+            "has",
+            "root"
+          ],
+          "subject": "tree",
+          "relation": "has",
+          "object": "root",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | A tree consists of nodes connected by edges, with one node being the root and all other nodes forming subtrees."
+          ],
+          "confidence": 0.97
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 11,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.8245,
+      "fact": {
+        "subject": "binary tree",
+        "relation": "has",
+        "object": "root",
+        "subject_id": "binary tree",
+        "object_id": "root"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.825] (binary tree, has, root)\n  [stored] (binary tree, is_a, tree) [conf=0.980] | src: 'Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees.'\n  [stored] (tree, has, root) [conf=0.970] | src: 'Data_structure.txt::chunk_1 | A tree consists of nodes connected by edges, with one node being the root and all other nodes forming subtrees.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "binary tree",
+            "is_a",
+            "tree"
+          ],
+          "subject": "binary tree",
+          "relation": "is_a",
+          "object": "tree",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees."
+          ],
+          "confidence": 0.98
+        },
+        {
+          "edge_key": [
+            "tree",
+            "has",
+            "root"
+          ],
+          "subject": "tree",
+          "relation": "has",
+          "object": "root",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | A tree consists of nodes connected by edges, with one node being the root and all other nodes forming subtrees."
+          ],
+          "confidence": 0.97
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 12,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.8245,
+      "fact": {
+        "subject": "trie",
+        "relation": "has",
+        "object": "root",
+        "subject_id": "trie",
+        "object_id": "root"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.825] (trie, has, root)\n  [stored] (trie, is_a, tree) [conf=0.990] | src: 'Data_structure.txt::chunk_1 | A trie, or prefix tree, is a special type of tree used to efficiently retrieve strings.'\n  [stored] (tree, has, root) [conf=0.970] | src: 'Data_structure.txt::chunk_1 | A tree consists of nodes connected by edges, with one node being the root and all other nodes forming subtrees.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "trie",
+            "is_a",
+            "tree"
+          ],
+          "subject": "trie",
+          "relation": "is_a",
+          "object": "tree",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | A trie, or prefix tree, is a special type of tree used to efficiently retrieve strings."
+          ],
+          "confidence": 0.99
+        },
+        {
+          "edge_key": [
+            "tree",
+            "has",
+            "root"
+          ],
+          "subject": "tree",
+          "relation": "has",
+          "object": "root",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | A tree consists of nodes connected by edges, with one node being the root and all other nodes forming subtrees."
+          ],
+          "confidence": 0.97
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 13,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.782,
+      "fact": {
+        "subject": "array",
+        "relation": "has",
+        "object": "concurrent version",
+        "subject_id": "array",
+        "object_id": "concurrent version"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.782] (array, has, concurrent version)\n  [stored] (array, is_a, data structure) [conf=0.980] | src: 'Data_structure.txt::chunk_0 | There may be multiple concrete data structures for the same ADT, for example a linked list or a resizable array for the list ADT.'\n  [stored] (data structure, has, concurrent version) [conf=0.920] | src: 'Data_structure.txt::chunk_2 | Many known data structures have concurrent versions which allow multiple computing threads to access a single concrete instance of a data structure simultaneously.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "array",
+            "is_a",
+            "data structure"
+          ],
+          "subject": "array",
+          "relation": "is_a",
+          "object": "data structure",
+          "source_texts": [
+            "Data_structure.txt::chunk_0 | There may be multiple concrete data structures for the same ADT, for example a linked list or a resizable array for the list ADT."
+          ],
+          "confidence": 0.98
+        },
+        {
+          "edge_key": [
+            "data structure",
+            "has",
+            "concurrent version"
+          ],
+          "subject": "data structure",
+          "relation": "has",
+          "object": "concurrent version",
+          "source_texts": [
+            "Data_structure.txt::chunk_2 | Many known data structures have concurrent versions which allow multiple computing threads to access a single concrete instance of a data structure simultaneously."
+          ],
+          "confidence": 0.92
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 14,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.782,
+      "fact": {
+        "subject": "hash table",
+        "relation": "has",
+        "object": "concurrent version",
+        "subject_id": "hash table",
+        "object_id": "concurrent version"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.782] (hash table, has, concurrent version)\n  [stored] (hash table, is_a, data structure) [conf=0.990] | src: 'Data_structure.txt::chunk_1 | Hash tables, also known as hash maps, are data structures that provide fast retrieval of values based on keys.'\n  [stored] (data structure, has, concurrent version) [conf=0.920] | src: 'Data_structure.txt::chunk_2 | Many known data structures have concurrent versions which allow multiple computing threads to access a single concrete instance of a data structure simultaneously.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "hash table",
+            "is_a",
+            "data structure"
+          ],
+          "subject": "hash table",
+          "relation": "is_a",
+          "object": "data structure",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Hash tables, also known as hash maps, are data structures that provide fast retrieval of values based on keys."
+          ],
+          "confidence": 0.99
+        },
+        {
+          "edge_key": [
+            "data structure",
+            "has",
+            "concurrent version"
+          ],
+          "subject": "data structure",
+          "relation": "has",
+          "object": "concurrent version",
+          "source_texts": [
+            "Data_structure.txt::chunk_2 | Many known data structures have concurrent versions which allow multiple computing threads to access a single concrete instance of a data structure simultaneously."
+          ],
+          "confidence": 0.92
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 15,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.765,
+      "fact": {
+        "subject": "FORTRAN",
+        "relation": "has",
+        "object": "built-in data structure support",
+        "subject_id": "fortran",
+        "object_id": "built-in data structure support"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.765] (FORTRAN, has, built-in data structure support)\n  [stored] (FORTRAN, is_a, high-level language) [conf=0.950] | src: 'Compiler.txt::chunk_2 | FORTRAN (Formula Translation) for engineering and science applications is considered to be one of the first implemented high-level languages and first optimizing compiler.'\n  [stored] (high-level language, has, built-in data structure support) [conf=0.900] | src: 'Data_structure.txt::chunk_1 | On the other hand, many high-level programming languages and some higher-level assembly languages, such as MASM, have special syntax or other built-in support for certain data structures, such as records and arrays.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "fortran",
+            "is_a",
+            "high-level language"
+          ],
+          "subject": "FORTRAN",
+          "relation": "is_a",
+          "object": "high-level language",
+          "source_texts": [
+            "Compiler.txt::chunk_2 | FORTRAN (Formula Translation) for engineering and science applications is considered to be one of the first implemented high-level languages and first optimizing compiler."
+          ],
+          "confidence": 0.95
+        },
+        {
+          "edge_key": [
+            "high-level language",
+            "has",
+            "built-in data structure support"
+          ],
+          "subject": "high-level language",
+          "relation": "has",
+          "object": "built-in data structure support",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | On the other hand, many high-level programming languages and some higher-level assembly languages, such as MASM, have special syntax or other built-in support for certain data structures, such as records and arrays."
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 16,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.765,
+      "fact": {
+        "subject": "Superplan",
+        "relation": "has",
+        "object": "built-in data structure support",
+        "subject_id": "superplan",
+        "object_id": "built-in data structure support"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.765] (Superplan, has, built-in data structure support)\n  [stored] (Superplan, is_a, high-level language) [conf=0.990] | src: 'Compiler.txt::chunk_2 | Between 1949 and 1951, Heinz Rutishauser proposed Superplan, a high-level language and automatic translator.'\n  [stored] (high-level language, has, built-in data structure support) [conf=0.900] | src: 'Data_structure.txt::chunk_1 | On the other hand, many high-level programming languages and some higher-level assembly languages, such as MASM, have special syntax or other built-in support for certain data structures, such as records and arrays.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "superplan",
+            "is_a",
+            "high-level language"
+          ],
+          "subject": "Superplan",
+          "relation": "is_a",
+          "object": "high-level language",
+          "source_texts": [
+            "Compiler.txt::chunk_2 | Between 1949 and 1951, Heinz Rutishauser proposed Superplan, a high-level language and automatic translator."
+          ],
+          "confidence": 0.99
+        },
+        {
+          "edge_key": [
+            "high-level language",
+            "has",
+            "built-in data structure support"
+          ],
+          "subject": "high-level language",
+          "relation": "has",
+          "object": "built-in data structure support",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | On the other hand, many high-level programming languages and some higher-level assembly languages, such as MASM, have special syntax or other built-in support for certain data structures, such as records and arrays."
+          ],
+          "confidence": 0.9
+        }
+      ],
+      "user_verdict": false
+    },
+    {
+      "index": 17,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.748,
+      "fact": {
+        "subject": "array",
+        "relation": "has",
+        "object": "logical form",
+        "subject_id": "array",
+        "object_id": "logical form"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.748] (array, has, logical form)\n  [stored] (array, is_a, data structure) [conf=0.980] | src: 'Data_structure.txt::chunk_0 | There may be multiple concrete data structures for the same ADT, for example a linked list or a resizable array for the list ADT.'\n  [stored] (data structure, has, logical form) [conf=0.880] | src: 'Data_structure.txt::chunk_0 | The data structure describes the representation of data in memory and how operations are carried out, while the ADT describes the logical form or algebraic structure of the data type\u2014what operations are allowed and what results they produce\u2014without describing how those operations are implemented.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "array",
+            "is_a",
+            "data structure"
+          ],
+          "subject": "array",
+          "relation": "is_a",
+          "object": "data structure",
+          "source_texts": [
+            "Data_structure.txt::chunk_0 | There may be multiple concrete data structures for the same ADT, for example a linked list or a resizable array for the list ADT."
+          ],
+          "confidence": 0.98
+        },
+        {
+          "edge_key": [
+            "data structure",
+            "has",
+            "logical form"
+          ],
+          "subject": "data structure",
+          "relation": "has",
+          "object": "logical form",
+          "source_texts": [
+            "Data_structure.txt::chunk_0 | The data structure describes the representation of data in memory and how operations are carried out, while the ADT describes the logical form or algebraic structure of the data type\u2014what operations are allowed and what results they produce\u2014without describing how those operations are implemented."
+          ],
+          "confidence": 0.88
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 18,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.748,
+      "fact": {
+        "subject": "array",
+        "relation": "has",
+        "object": "physical form",
+        "subject_id": "array",
+        "object_id": "physical form"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.748] (array, has, physical form)\n  [stored] (array, is_a, data structure) [conf=0.980] | src: 'Data_structure.txt::chunk_0 | There may be multiple concrete data structures for the same ADT, for example a linked list or a resizable array for the list ADT.'\n  [stored] (data structure, has, physical form) [conf=0.880] | src: 'Data_structure.txt::chunk_0 | Some authors do not use the term \"abstract data type\" and simply refer to the logical and physical forms of the data structure.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "array",
+            "is_a",
+            "data structure"
+          ],
+          "subject": "array",
+          "relation": "is_a",
+          "object": "data structure",
+          "source_texts": [
+            "Data_structure.txt::chunk_0 | There may be multiple concrete data structures for the same ADT, for example a linked list or a resizable array for the list ADT."
+          ],
+          "confidence": 0.98
+        },
+        {
+          "edge_key": [
+            "data structure",
+            "has",
+            "physical form"
+          ],
+          "subject": "data structure",
+          "relation": "has",
+          "object": "physical form",
+          "source_texts": [
+            "Data_structure.txt::chunk_0 | Some authors do not use the term \"abstract data type\" and simply refer to the logical and physical forms of the data structure."
+          ],
+          "confidence": 0.88
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 19,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.748,
+      "fact": {
+        "subject": "hash table",
+        "relation": "has",
+        "object": "logical form",
+        "subject_id": "hash table",
+        "object_id": "logical form"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.748] (hash table, has, logical form)\n  [stored] (hash table, is_a, data structure) [conf=0.990] | src: 'Data_structure.txt::chunk_1 | Hash tables, also known as hash maps, are data structures that provide fast retrieval of values based on keys.'\n  [stored] (data structure, has, logical form) [conf=0.880] | src: 'Data_structure.txt::chunk_0 | The data structure describes the representation of data in memory and how operations are carried out, while the ADT describes the logical form or algebraic structure of the data type\u2014what operations are allowed and what results they produce\u2014without describing how those operations are implemented.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "hash table",
+            "is_a",
+            "data structure"
+          ],
+          "subject": "hash table",
+          "relation": "is_a",
+          "object": "data structure",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Hash tables, also known as hash maps, are data structures that provide fast retrieval of values based on keys."
+          ],
+          "confidence": 0.99
+        },
+        {
+          "edge_key": [
+            "data structure",
+            "has",
+            "logical form"
+          ],
+          "subject": "data structure",
+          "relation": "has",
+          "object": "logical form",
+          "source_texts": [
+            "Data_structure.txt::chunk_0 | The data structure describes the representation of data in memory and how operations are carried out, while the ADT describes the logical form or algebraic structure of the data type\u2014what operations are allowed and what results they produce\u2014without describing how those operations are implemented."
+          ],
+          "confidence": 0.88
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 20,
+      "rule": "has_property_inheritance",
+      "depth": 1,
+      "confidence": 0.748,
+      "fact": {
+        "subject": "hash table",
+        "relation": "has",
+        "object": "physical form",
+        "subject_id": "hash table",
+        "object_id": "physical form"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=1, conf=0.748] (hash table, has, physical form)\n  [stored] (hash table, is_a, data structure) [conf=0.990] | src: 'Data_structure.txt::chunk_1 | Hash tables, also known as hash maps, are data structures that provide fast retrieval of values based on keys.'\n  [stored] (data structure, has, physical form) [conf=0.880] | src: 'Data_structure.txt::chunk_0 | Some authors do not use the term \"abstract data type\" and simply refer to the logical and physical forms of the data structure.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "hash table",
+            "is_a",
+            "data structure"
+          ],
+          "subject": "hash table",
+          "relation": "is_a",
+          "object": "data structure",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Hash tables, also known as hash maps, are data structures that provide fast retrieval of values based on keys."
+          ],
+          "confidence": 0.99
+        },
+        {
+          "edge_key": [
+            "data structure",
+            "has",
+            "physical form"
+          ],
+          "subject": "data structure",
+          "relation": "has",
+          "object": "physical form",
+          "source_texts": [
+            "Data_structure.txt::chunk_0 | Some authors do not use the term \"abstract data type\" and simply refer to the logical and physical forms of the data structure."
+          ],
+          "confidence": 0.88
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 21,
+      "rule": "has_property_inheritance",
+      "depth": 2,
+      "confidence": 0.6936,
+      "fact": {
+        "subject": "heap",
+        "relation": "has",
+        "object": "root",
+        "subject_id": "heap",
+        "object_id": "root"
+      },
+      "chain_formatted": "[derived: has_property_inheritance, d=2, conf=0.694] (heap, has, root)\n  [stored] (heap, is_a, binary tree) [conf=0.960] | src: 'Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees.'\n  [derived: has_property_inheritance, d=1, conf=0.825] (binary tree, has, root)\n    [stored] (binary tree, is_a, tree) [conf=0.980] | src: 'Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees.'\n    [stored] (tree, has, root) [conf=0.970] | src: 'Data_structure.txt::chunk_1 | A tree consists of nodes connected by edges, with one node being the root and all other nodes forming subtrees.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "heap",
+            "is_a",
+            "binary tree"
+          ],
+          "subject": "heap",
+          "relation": "is_a",
+          "object": "binary tree",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees."
+          ],
+          "confidence": 0.96
+        },
+        {
+          "edge_key": [
+            "binary tree",
+            "is_a",
+            "tree"
+          ],
+          "subject": "binary tree",
+          "relation": "is_a",
+          "object": "tree",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees."
+          ],
+          "confidence": 0.98
+        },
+        {
+          "edge_key": [
+            "tree",
+            "has",
+            "root"
+          ],
+          "subject": "tree",
+          "relation": "has",
+          "object": "root",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | A tree consists of nodes connected by edges, with one node being the root and all other nodes forming subtrees."
+          ],
+          "confidence": 0.97
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 22,
+      "rule": "part_of_transitivity",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "memory management unit",
+        "relation": "part_of",
+        "object": "computer",
+        "subject_id": "memory management unit",
+        "object_id": "computer"
+      },
+      "chain_formatted": "[derived: part_of_transitivity, d=1, conf=0.850] (memory management unit, part_of, computer)\n  [stored] (memory management unit, part_of, CPU) [conf=1.000] | src: 'Computer_memory.txt::chunk_3 | Virtual memory is a system where physical memory is managed by the operating system typically with assistance from a memory management unit, which is part of many modern CPUs.'\n  [stored] (CPU, part_of, computer) [conf=1.000] | src: 'Central_processing_unit.txt::chunk_0 | A central processing unit (CPU), also known as a central processor, main processor, or simply processor, is the primary processor in a computer.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "memory management unit",
+            "part_of",
+            "cpu"
+          ],
+          "subject": "memory management unit",
+          "relation": "part_of",
+          "object": "CPU",
+          "source_texts": [
+            "Computer_memory.txt::chunk_3 | Virtual memory is a system where physical memory is managed by the operating system typically with assistance from a memory management unit, which is part of many modern CPUs."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "cpu",
+            "part_of",
+            "computer"
+          ],
+          "subject": "CPU",
+          "relation": "part_of",
+          "object": "computer",
+          "source_texts": [
+            "Central_processing_unit.txt::chunk_0 | A central processing unit (CPU), also known as a central processor, main processor, or simply processor, is the primary processor in a computer."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 23,
+      "rule": "part_of_transitivity",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "reinforcement learning",
+        "relation": "part_of",
+        "object": "AI",
+        "subject_id": "reinforcement learning",
+        "object_id": "ai"
+      },
+      "chain_formatted": "[derived: part_of_transitivity, d=1, conf=0.850] (reinforcement learning, part_of, AI)\n  [stored] (reinforcement learning, is_part_of, machine learning) [conf=1.000] | src: 'Machine_learning.txt::chunk_5 | Reinforcement learning is an area of machine learning concerned with how software agents ought to take actions in an environment to maximise some notion of cumulative reward.'\n  [stored] (machine learning, is_part_of, AI) [conf=1.000] | src: 'Machine_learning.txt::chunk_0 | Machine learning (ML) is a process in the field of artificial intelligence where a computer system uses statistical algorithms, often neural networks, to encode underlying patterns from data and becomes able to generalize to unseen data, thus able to perform tasks without explicit programming or instructions.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "reinforcement learning",
+            "is_part_of",
+            "machine learning"
+          ],
+          "subject": "reinforcement learning",
+          "relation": "is_part_of",
+          "object": "machine learning",
+          "source_texts": [
+            "Machine_learning.txt::chunk_5 | Reinforcement learning is an area of machine learning concerned with how software agents ought to take actions in an environment to maximise some notion of cumulative reward."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "machine learning",
+            "is_part_of",
+            "ai"
+          ],
+          "subject": "machine learning",
+          "relation": "is_part_of",
+          "object": "AI",
+          "source_texts": [
+            "Machine_learning.txt::chunk_0 | Machine learning (ML) is a process in the field of artificial intelligence where a computer system uses statistical algorithms, often neural networks, to encode underlying patterns from data and becomes able to generalize to unseen data, thus able to perform tasks without explicit programming or instructions."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 24,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.765,
+      "fact": {
+        "subject": "array model",
+        "relation": "is_a",
+        "object": "data model",
+        "subject_id": "array model",
+        "object_id": "data model"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.765] (array model, is_a, data model)\n  [stored] (array model, is_type_of, database model) [conf=0.900] | src: 'Database.txt::chunk_20 | Array model'\n  [stored] (database model, is_type_of, data model) [conf=0.990] | src: 'Database.txt::chunk_17 | Whereas the conceptual data model is (in theory at least) independent of the choice of database technology, the logical data model will be expressed in terms of a particular database model supported by the chosen DBMS.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "array model",
+            "is_type_of",
+            "database model"
+          ],
+          "subject": "array model",
+          "relation": "is_type_of",
+          "object": "database model",
+          "source_texts": [
+            "Database.txt::chunk_20 | Array model"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "edge_key": [
+            "database model",
+            "is_type_of",
+            "data model"
+          ],
+          "subject": "database model",
+          "relation": "is_type_of",
+          "object": "data model",
+          "source_texts": [
+            "Database.txt::chunk_17 | Whereas the conceptual data model is (in theory at least) independent of the choice of database technology, the logical data model will be expressed in terms of a particular database model supported by the chosen DBMS."
+          ],
+          "confidence": 0.99
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 25,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.8245,
+      "fact": {
+        "subject": "AVL tree",
+        "relation": "is_a",
+        "object": "linked data structure",
+        "subject_id": "avl tree",
+        "object_id": "linked data structure"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.825] (AVL tree, is_a, linked data structure)\n  [stored] (AVL tree, is_a, tree) [conf=0.980] | src: 'Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees.'\n  [stored] (tree, is_a, linked data structure) [conf=0.970] | src: 'Data_structure.txt::chunk_0 | In contrast, linked data structures (such as linked lists and trees) store addresses of related elements within their structure, enabling flexible memory usage and dynamic resizing.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "avl tree",
+            "is_a",
+            "tree"
+          ],
+          "subject": "AVL tree",
+          "relation": "is_a",
+          "object": "tree",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees."
+          ],
+          "confidence": 0.98
+        },
+        {
+          "edge_key": [
+            "tree",
+            "is_a",
+            "linked data structure"
+          ],
+          "subject": "tree",
+          "relation": "is_a",
+          "object": "linked data structure",
+          "source_texts": [
+            "Data_structure.txt::chunk_0 | In contrast, linked data structures (such as linked lists and trees) store addresses of related elements within their structure, enabling flexible memory usage and dynamic resizing."
+          ],
+          "confidence": 0.97
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 26,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.8245,
+      "fact": {
+        "subject": "B-tree",
+        "relation": "is_a",
+        "object": "linked data structure",
+        "subject_id": "b-tree",
+        "object_id": "linked data structure"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.825] (B-tree, is_a, linked data structure)\n  [stored] (B-tree, is_a, tree) [conf=0.980] | src: 'Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees.'\n  [stored] (tree, is_a, linked data structure) [conf=0.970] | src: 'Data_structure.txt::chunk_0 | In contrast, linked data structures (such as linked lists and trees) store addresses of related elements within their structure, enabling flexible memory usage and dynamic resizing.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "b-tree",
+            "is_a",
+            "tree"
+          ],
+          "subject": "B-tree",
+          "relation": "is_a",
+          "object": "tree",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees."
+          ],
+          "confidence": 0.98
+        },
+        {
+          "edge_key": [
+            "tree",
+            "is_a",
+            "linked data structure"
+          ],
+          "subject": "tree",
+          "relation": "is_a",
+          "object": "linked data structure",
+          "source_texts": [
+            "Data_structure.txt::chunk_0 | In contrast, linked data structures (such as linked lists and trees) store addresses of related elements within their structure, enabling flexible memory usage and dynamic resizing."
+          ],
+          "confidence": 0.97
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 27,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.816,
+      "fact": {
+        "subject": "distributed hash table",
+        "relation": "is_a",
+        "object": "virtual network",
+        "subject_id": "distributed hash table",
+        "object_id": "virtual network"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.816] (distributed hash table, is_a, virtual network)\n  [stored] (distributed hash table, is_a, overlay network) [conf=0.960] | src: 'Computer_network.txt::chunk_9 | Another example of an overlay network is a distributed hash table, which maps keys to nodes in the network.'\n  [stored] (overlay network, is_a, virtual network) [conf=0.980] | src: 'Computer_network.txt::chunk_9 | An overlay network is a virtual network that is built on top of another network.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "distributed hash table",
+            "is_a",
+            "overlay network"
+          ],
+          "subject": "distributed hash table",
+          "relation": "is_a",
+          "object": "overlay network",
+          "source_texts": [
+            "Computer_network.txt::chunk_9 | Another example of an overlay network is a distributed hash table, which maps keys to nodes in the network."
+          ],
+          "confidence": 0.96
+        },
+        {
+          "edge_key": [
+            "overlay network",
+            "is_a",
+            "virtual network"
+          ],
+          "subject": "overlay network",
+          "relation": "is_a",
+          "object": "virtual network",
+          "source_texts": [
+            "Computer_network.txt::chunk_9 | An overlay network is a virtual network that is built on top of another network."
+          ],
+          "confidence": 0.98
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 28,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "document-oriented database",
+        "relation": "is_a",
+        "object": "non-relational database",
+        "subject_id": "document-oriented database",
+        "object_id": "non-relational database"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.850] (document-oriented database, is_a, non-relational database)\n  [stored] (document-oriented database, is_a, NoSQL database) [conf=1.000] | src: 'Database.txt::chunk_7 | Document-oriented databases are one of the main categories of NoSQL databases.'\n  [stored] (NoSQL database, is_a, non-relational database) [conf=1.000] | src: 'Database.txt::chunk_0 | In the 2000s, non-relational databases became popular, collectively referred to as NoSQL, because they use different query languages.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "document-oriented database",
+            "is_a",
+            "nosql database"
+          ],
+          "subject": "document-oriented database",
+          "relation": "is_a",
+          "object": "NoSQL database",
+          "source_texts": [
+            "Database.txt::chunk_7 | Document-oriented databases are one of the main categories of NoSQL databases."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "nosql database",
+            "is_a",
+            "non-relational database"
+          ],
+          "subject": "NoSQL database",
+          "relation": "is_a",
+          "object": "non-relational database",
+          "source_texts": [
+            "Database.txt::chunk_0 | In the 2000s, non-relational databases became popular, collectively referred to as NoSQL, because they use different query languages."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 29,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "DRAM",
+        "relation": "is_a",
+        "object": "semiconductor memory",
+        "subject_id": "dram",
+        "object_id": "semiconductor memory"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.850] (DRAM, is_a, semiconductor memory)\n  [stored] (DRAM, is_a, volatile memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_0 | Examples of volatile memory are dynamic random-access memory (DRAM) used for primary storage and static random-access memory (SRAM) used mainly for CPU cache.'\n  [stored] (volatile memory, is_a, semiconductor memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "dram",
+            "is_a",
+            "volatile memory"
+          ],
+          "subject": "DRAM",
+          "relation": "is_a",
+          "object": "volatile memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_0 | Examples of volatile memory are dynamic random-access memory (DRAM) used for primary storage and static random-access memory (SRAM) used mainly for CPU cache."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "volatile memory",
+            "is_a",
+            "semiconductor memory"
+          ],
+          "subject": "volatile memory",
+          "relation": "is_a",
+          "object": "semiconductor memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 30,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "EEPROM",
+        "relation": "is_a",
+        "object": "semiconductor memory",
+        "subject_id": "eeprom",
+        "object_id": "semiconductor memory"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.850] (EEPROM, is_a, semiconductor memory)\n  [stored] (EEPROM, is_a, non-volatile memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_0 | Examples of non-volatile memory are flash memory and ROM, PROM, EPROM, and EEPROM memory.'\n  [stored] (non-volatile memory, is_a, semiconductor memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "eeprom",
+            "is_a",
+            "non-volatile memory"
+          ],
+          "subject": "EEPROM",
+          "relation": "is_a",
+          "object": "non-volatile memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_0 | Examples of non-volatile memory are flash memory and ROM, PROM, EPROM, and EEPROM memory."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "non-volatile memory",
+            "is_a",
+            "semiconductor memory"
+          ],
+          "subject": "non-volatile memory",
+          "relation": "is_a",
+          "object": "semiconductor memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 31,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "flash memory",
+        "relation": "is_a",
+        "object": "semiconductor memory",
+        "subject_id": "flash memory",
+        "object_id": "semiconductor memory"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.850] (flash memory, is_a, semiconductor memory)\n  [stored] (flash memory, is_a, non-volatile memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_0 | Examples of non-volatile memory are flash memory and ROM, PROM, EPROM, and EEPROM memory.'\n  [stored] (non-volatile memory, is_a, semiconductor memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "flash memory",
+            "is_a",
+            "non-volatile memory"
+          ],
+          "subject": "flash memory",
+          "relation": "is_a",
+          "object": "non-volatile memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_0 | Examples of non-volatile memory are flash memory and ROM, PROM, EPROM, and EEPROM memory.",
+            "Computer_memory.txt::chunk_2 | Examples of non-volatile memory include read-only memory, flash memory, most types of magnetic computer storage devices (e.g. hard disk drives, floppy disks and magnetic tape), optical discs, and early computer storage methods such as magnetic drum, paper tape and punched cards."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "non-volatile memory",
+            "is_a",
+            "semiconductor memory"
+          ],
+          "subject": "non-volatile memory",
+          "relation": "is_a",
+          "object": "semiconductor memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 32,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.8075,
+      "fact": {
+        "subject": "FORTRAN",
+        "relation": "is_a",
+        "object": "formal language",
+        "subject_id": "fortran",
+        "object_id": "formal language"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.807] (FORTRAN, is_a, formal language)\n  [stored] (FORTRAN, is_a, high-level language) [conf=0.950] | src: 'Compiler.txt::chunk_2 | FORTRAN (Formula Translation) for engineering and science applications is considered to be one of the first implemented high-level languages and first optimizing compiler.'\n  [stored] (high-level language, is_a, formal language) [conf=0.990] | src: 'Compiler.txt::chunk_1 | High-level languages are formal languages that are strictly defined by their syntax and semantics which form the high-level language architecture.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "fortran",
+            "is_a",
+            "high-level language"
+          ],
+          "subject": "FORTRAN",
+          "relation": "is_a",
+          "object": "high-level language",
+          "source_texts": [
+            "Compiler.txt::chunk_2 | FORTRAN (Formula Translation) for engineering and science applications is considered to be one of the first implemented high-level languages and first optimizing compiler."
+          ],
+          "confidence": 0.95
+        },
+        {
+          "edge_key": [
+            "high-level language",
+            "is_a",
+            "formal language"
+          ],
+          "subject": "high-level language",
+          "relation": "is_a",
+          "object": "formal language",
+          "source_texts": [
+            "Compiler.txt::chunk_1 | High-level languages are formal languages that are strictly defined by their syntax and semantics which form the high-level language architecture."
+          ],
+          "confidence": 0.99
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 33,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "graph database",
+        "relation": "is_a",
+        "object": "non-relational database",
+        "subject_id": "graph database",
+        "object_id": "non-relational database"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.850] (graph database, is_a, non-relational database)\n  [stored] (graph database, is_a, NoSQL database) [conf=1.000] | src: 'Database.txt::chunk_7 | A graph database is a kind of NoSQL database that uses graph structures with nodes, edges, and properties to represent and store information.'\n  [stored] (NoSQL database, is_a, non-relational database) [conf=1.000] | src: 'Database.txt::chunk_0 | In the 2000s, non-relational databases became popular, collectively referred to as NoSQL, because they use different query languages.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "graph database",
+            "is_a",
+            "nosql database"
+          ],
+          "subject": "graph database",
+          "relation": "is_a",
+          "object": "NoSQL database",
+          "source_texts": [
+            "Database.txt::chunk_7 | A graph database is a kind of NoSQL database that uses graph structures with nodes, edges, and properties to represent and store information."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "nosql database",
+            "is_a",
+            "non-relational database"
+          ],
+          "subject": "NoSQL database",
+          "relation": "is_a",
+          "object": "non-relational database",
+          "source_texts": [
+            "Database.txt::chunk_0 | In the 2000s, non-relational databases became popular, collectively referred to as NoSQL, because they use different query languages."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 34,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.816,
+      "fact": {
+        "subject": "heap",
+        "relation": "is_a",
+        "object": "tree",
+        "subject_id": "heap",
+        "object_id": "tree"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.816] (heap, is_a, tree)\n  [stored] (heap, is_a, binary tree) [conf=0.960] | src: 'Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees.'\n  [stored] (binary tree, is_a, tree) [conf=0.980] | src: 'Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "heap",
+            "is_a",
+            "binary tree"
+          ],
+          "subject": "heap",
+          "relation": "is_a",
+          "object": "binary tree",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees."
+          ],
+          "confidence": 0.96
+        },
+        {
+          "edge_key": [
+            "binary tree",
+            "is_a",
+            "tree"
+          ],
+          "subject": "binary tree",
+          "relation": "is_a",
+          "object": "tree",
+          "source_texts": [
+            "Data_structure.txt::chunk_1 | Binary trees (particularly heaps), AVL trees, and B-trees are some popular types of trees."
+          ],
+          "confidence": 0.98
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 35,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.8075,
+      "fact": {
+        "subject": "linear regression",
+        "relation": "is_a",
+        "object": "supervised learning algorithm",
+        "subject_id": "linear regression",
+        "object_id": "supervised learning algorithm"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.807] (linear regression, is_a, supervised learning algorithm)\n  [stored] (linear regression, is_form_of, regression) [conf=1.000] | src: 'Machine_learning.txt::chunk_9 | Its most common form is linear regression, where a single line is drawn to best fit the given data according to a mathematical criterion such as ordinary least squares.'\n  [stored] (regression, is_a, supervised learning algorithm) [conf=0.950] | src: 'Machine_learning.txt::chunk_3 | Supervised learning algorithms build a mathematical model of a set of data that contains both the inputs and the desired outputs.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "linear regression",
+            "is_form_of",
+            "regression"
+          ],
+          "subject": "linear regression",
+          "relation": "is_form_of",
+          "object": "regression",
+          "source_texts": [
+            "Machine_learning.txt::chunk_9 | Its most common form is linear regression, where a single line is drawn to best fit the given data according to a mathematical criterion such as ordinary least squares."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "regression",
+            "is_a",
+            "supervised learning algorithm"
+          ],
+          "subject": "regression",
+          "relation": "is_a",
+          "object": "supervised learning algorithm",
+          "source_texts": [
+            "Machine_learning.txt::chunk_3 | Supervised learning algorithms build a mathematical model of a set of data that contains both the inputs and the desired outputs."
+          ],
+          "confidence": 0.95
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 36,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "magnetic-core memory",
+        "relation": "is_a",
+        "object": "semiconductor memory",
+        "subject_id": "magnetic-core memory",
+        "object_id": "semiconductor memory"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.850] (magnetic-core memory, is_a, semiconductor memory)\n  [stored] (magnetic-core memory, is_a, non-volatile memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_1 | Efforts began in the late 1940s to find non-volatile memory.'\n  [stored] (non-volatile memory, is_a, semiconductor memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "magnetic-core memory",
+            "is_a",
+            "non-volatile memory"
+          ],
+          "subject": "magnetic-core memory",
+          "relation": "is_a",
+          "object": "non-volatile memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_1 | Efforts began in the late 1940s to find non-volatile memory."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "non-volatile memory",
+            "is_a",
+            "semiconductor memory"
+          ],
+          "subject": "non-volatile memory",
+          "relation": "is_a",
+          "object": "semiconductor memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": false
+    },
+    {
+      "index": 37,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.765,
+      "fact": {
+        "subject": "multivalue model",
+        "relation": "is_a",
+        "object": "data model",
+        "subject_id": "multivalue model",
+        "object_id": "data model"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.765] (multivalue model, is_a, data model)\n  [stored] (multivalue model, is_type_of, database model) [conf=0.900] | src: 'Database.txt::chunk_20 | Multivalue model'\n  [stored] (database model, is_type_of, data model) [conf=0.990] | src: 'Database.txt::chunk_17 | Whereas the conceptual data model is (in theory at least) independent of the choice of database technology, the logical data model will be expressed in terms of a particular database model supported by the chosen DBMS.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "multivalue model",
+            "is_type_of",
+            "database model"
+          ],
+          "subject": "multivalue model",
+          "relation": "is_type_of",
+          "object": "database model",
+          "source_texts": [
+            "Database.txt::chunk_20 | Multivalue model"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "edge_key": [
+            "database model",
+            "is_type_of",
+            "data model"
+          ],
+          "subject": "database model",
+          "relation": "is_type_of",
+          "object": "data model",
+          "source_texts": [
+            "Database.txt::chunk_17 | Whereas the conceptual data model is (in theory at least) independent of the choice of database technology, the logical data model will be expressed in terms of a particular database model supported by the chosen DBMS."
+          ],
+          "confidence": 0.99
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 38,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.8075,
+      "fact": {
+        "subject": "peer-to-peer network",
+        "relation": "is_a",
+        "object": "virtual network",
+        "subject_id": "peer-to-peer network",
+        "object_id": "virtual network"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.807] (peer-to-peer network, is_a, virtual network)\n  [stored] (peer-to-peer network, is_a, overlay network) [conf=0.950] | src: 'Computer_network.txt::chunk_9 | For example, many peer-to-peer networks are overlay networks.'\n  [stored] (overlay network, is_a, virtual network) [conf=0.980] | src: 'Computer_network.txt::chunk_9 | An overlay network is a virtual network that is built on top of another network.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "peer-to-peer network",
+            "is_a",
+            "overlay network"
+          ],
+          "subject": "peer-to-peer network",
+          "relation": "is_a",
+          "object": "overlay network",
+          "source_texts": [
+            "Computer_network.txt::chunk_9 | For example, many peer-to-peer networks are overlay networks."
+          ],
+          "confidence": 0.95
+        },
+        {
+          "edge_key": [
+            "overlay network",
+            "is_a",
+            "virtual network"
+          ],
+          "subject": "overlay network",
+          "relation": "is_a",
+          "object": "virtual network",
+          "source_texts": [
+            "Computer_network.txt::chunk_9 | An overlay network is a virtual network that is built on top of another network."
+          ],
+          "confidence": 0.98
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 39,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "read-only memory",
+        "relation": "is_a",
+        "object": "semiconductor memory",
+        "subject_id": "read-only memory",
+        "object_id": "semiconductor memory"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.850] (read-only memory, is_a, semiconductor memory)\n  [stored] (read-only memory, is_a, non-volatile memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_2 | Examples of non-volatile memory include read-only memory, flash memory, most types of magnetic computer storage devices (e.g. hard disk drives, floppy disks and magnetic tape), optical discs, and early computer storage methods such as magnetic drum, paper tape and punched cards.'\n  [stored] (non-volatile memory, is_a, semiconductor memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "read-only memory",
+            "is_a",
+            "non-volatile memory"
+          ],
+          "subject": "read-only memory",
+          "relation": "is_a",
+          "object": "non-volatile memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_2 | Examples of non-volatile memory include read-only memory, flash memory, most types of magnetic computer storage devices (e.g. hard disk drives, floppy disks and magnetic tape), optical discs, and early computer storage methods such as magnetic drum, paper tape and punched cards."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "non-volatile memory",
+            "is_a",
+            "semiconductor memory"
+          ],
+          "subject": "non-volatile memory",
+          "relation": "is_a",
+          "object": "semiconductor memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 40,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "ReLU",
+        "relation": "is_a",
+        "object": "non-linear function",
+        "subject_id": "relu",
+        "object_id": "non-linear function"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.850] (ReLU, is_a, non-linear function)\n  [stored] (ReLU, is_a, activation function) [conf=1.000] | src: 'Neural_network__machine_learning.txt::chunk_2 | In 1969, Kunihiko Fukushima introduced the ReLU (rectified linear unit) activation function.'\n  [stored] (activation function, is_a, non-linear function) [conf=1.000] | src: 'Neural_network__machine_learning.txt::chunk_0 | The \"signal\" is a real number, and the output of each neuron is computed by some non-linear function of the totality of its inputs, called the activation function.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "relu",
+            "is_a",
+            "activation function"
+          ],
+          "subject": "ReLU",
+          "relation": "is_a",
+          "object": "activation function",
+          "source_texts": [
+            "Neural_network__machine_learning.txt::chunk_2 | In 1969, Kunihiko Fukushima introduced the ReLU (rectified linear unit) activation function."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "activation function",
+            "is_a",
+            "non-linear function"
+          ],
+          "subject": "activation function",
+          "relation": "is_a",
+          "object": "non-linear function",
+          "source_texts": [
+            "Neural_network__machine_learning.txt::chunk_0 | The \"signal\" is a real number, and the output of each neuron is computed by some non-linear function of the totality of its inputs, called the activation function."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 41,
+      "rule": "is_a_transitivity",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "ROM",
+        "relation": "is_a",
+        "object": "semiconductor memory",
+        "subject_id": "rom",
+        "object_id": "semiconductor memory"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=1, conf=0.850] (ROM, is_a, semiconductor memory)\n  [stored] (ROM, is_a, non-volatile memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_0 | Examples of non-volatile memory are flash memory and ROM, PROM, EPROM, and EEPROM memory.'\n  [stored] (non-volatile memory, is_a, semiconductor memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "rom",
+            "is_a",
+            "non-volatile memory"
+          ],
+          "subject": "ROM",
+          "relation": "is_a",
+          "object": "non-volatile memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_0 | Examples of non-volatile memory are flash memory and ROM, PROM, EPROM, and EEPROM memory."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "non-volatile memory",
+            "is_a",
+            "semiconductor memory"
+          ],
+          "subject": "non-volatile memory",
+          "relation": "is_a",
+          "object": "semiconductor memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_0 | Modern computer memory is implemented as semiconductor memory, where data is stored within memory cells built from MOS transistors and other components on an integrated circuit."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 42,
+      "rule": "is_a_transitivity",
+      "depth": 2,
+      "confidence": 0.7225,
+      "fact": {
+        "subject": "XML database",
+        "relation": "is_a",
+        "object": "non-relational database",
+        "subject_id": "xml database",
+        "object_id": "non-relational database"
+      },
+      "chain_formatted": "[derived: is_a_transitivity, d=2, conf=0.722] (XML database, is_a, non-relational database)\n  [derived: is_a_transitivity, d=1, conf=0.850] (XML database, is_a, NoSQL database)\n    [stored] (XML database, is_a, document-oriented database) [conf=1.000] | src: 'Database.txt::chunk_5 | XML databases are a type of structured document-oriented database that allows querying based on XML document attributes.'\n    [stored] (document-oriented database, is_a, NoSQL database) [conf=1.000] | src: 'Database.txt::chunk_7 | Document-oriented databases are one of the main categories of NoSQL databases.'\n  [stored] (NoSQL database, is_a, non-relational database) [conf=1.000] | src: 'Database.txt::chunk_0 | In the 2000s, non-relational databases became popular, collectively referred to as NoSQL, because they use different query languages.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "xml database",
+            "is_a",
+            "document-oriented database"
+          ],
+          "subject": "XML database",
+          "relation": "is_a",
+          "object": "document-oriented database",
+          "source_texts": [
+            "Database.txt::chunk_5 | XML databases are a type of structured document-oriented database that allows querying based on XML document attributes."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "document-oriented database",
+            "is_a",
+            "nosql database"
+          ],
+          "subject": "document-oriented database",
+          "relation": "is_a",
+          "object": "NoSQL database",
+          "source_texts": [
+            "Database.txt::chunk_7 | Document-oriented databases are one of the main categories of NoSQL databases."
+          ],
+          "confidence": 1.0
+        },
+        {
+          "edge_key": [
+            "nosql database",
+            "is_a",
+            "non-relational database"
+          ],
+          "subject": "NoSQL database",
+          "relation": "is_a",
+          "object": "non-relational database",
+          "source_texts": [
+            "Database.txt::chunk_0 | In the 2000s, non-relational databases became popular, collectively referred to as NoSQL, because they use different query languages."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 43,
+      "rule": "symmetric",
+      "depth": 1,
+      "confidence": 0.8075,
+      "fact": {
+        "subject": "black box",
+        "relation": "contrasts_with",
+        "object": "XAI",
+        "subject_id": "black box",
+        "object_id": "xai"
+      },
+      "chain_formatted": "[derived: symmetric, d=1, conf=0.807] (black box, contrasts_with, XAI)\n  [stored] (XAI, contrasts_with, black box) [conf=0.950] | src: 'Machine_learning.txt::chunk_11 | The \"black box theory\" poses another yet significant challenge.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "xai",
+            "contrasts_with",
+            "black box"
+          ],
+          "subject": "XAI",
+          "relation": "contrasts_with",
+          "object": "black box",
+          "source_texts": [
+            "Machine_learning.txt::chunk_11 | The \"black box theory\" poses another yet significant challenge."
+          ],
+          "confidence": 0.95
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 44,
+      "rule": "symmetric",
+      "depth": 1,
+      "confidence": 0.816,
+      "fact": {
+        "subject": "Complex Number Calculator",
+        "relation": "connected_to",
+        "object": "terminal at Dartmouth",
+        "subject_id": "complex number calculator",
+        "object_id": "terminal at dartmouth"
+      },
+      "chain_formatted": "[derived: symmetric, d=1, conf=0.816] (Complex Number Calculator, connected_to, terminal at Dartmouth)\n  [stored] (terminal at Dartmouth, connected_to, Complex Number Calculator) [conf=0.960] | src: 'Computer_network.txt::chunk_0 | The first computer network was created in 1940 when George Stibitz connected a terminal at Dartmouth to his Complex Number Calculator at Bell Labs in New York.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "terminal at dartmouth",
+            "connected_to",
+            "complex number calculator"
+          ],
+          "subject": "terminal at Dartmouth",
+          "relation": "connected_to",
+          "object": "Complex Number Calculator",
+          "source_texts": [
+            "Computer_network.txt::chunk_0 | The first computer network was created in 1940 when George Stibitz connected a terminal at Dartmouth to his Complex Number Calculator at Bell Labs in New York."
+          ],
+          "confidence": 0.96
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 45,
+      "rule": "symmetric",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "delay-line memory",
+        "relation": "alternative_to",
+        "object": "Selectron tube",
+        "subject_id": "delay-line memory",
+        "object_id": "selectron tube"
+      },
+      "chain_formatted": "[derived: symmetric, d=1, conf=0.850] (delay-line memory, alternative_to, Selectron tube)\n  [stored] (Selectron tube, alternative_to, delay-line memory) [conf=1.000] | src: 'Computer_memory.txt::chunk_0 | Two alternatives to the delay line, the Williams tube and Selectron tube, originated in 1946, both using electron beams in glass tubes as means of storage.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "selectron tube",
+            "alternative_to",
+            "delay-line memory"
+          ],
+          "subject": "Selectron tube",
+          "relation": "alternative_to",
+          "object": "delay-line memory",
+          "source_texts": [
+            "Computer_memory.txt::chunk_0 | Two alternatives to the delay line, the Williams tube and Selectron tube, originated in 1946, both using electron beams in glass tubes as means of storage."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 46,
+      "rule": "symmetric",
+      "depth": 1,
+      "confidence": 0.8075,
+      "fact": {
+        "subject": "grade of service",
+        "relation": "synonymous_with",
+        "object": "network performance",
+        "subject_id": "grade of service",
+        "object_id": "network performance"
+      },
+      "chain_formatted": "[derived: symmetric, d=1, conf=0.807] (grade of service, synonymous_with, network performance)\n  [stored] (network performance, synonymous_with, grade of service) [conf=0.950] | src: 'Computer_network.txt::chunk_14 | In circuit-switched networks, network performance is synonymous with the grade of service.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "network performance",
+            "synonymous_with",
+            "grade of service"
+          ],
+          "subject": "network performance",
+          "relation": "synonymous_with",
+          "object": "grade of service",
+          "source_texts": [
+            "Computer_network.txt::chunk_14 | In circuit-switched networks, network performance is synonymous with the grade of service."
+          ],
+          "confidence": 0.95
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 47,
+      "rule": "symmetric",
+      "depth": 1,
+      "confidence": 0.782,
+      "fact": {
+        "subject": "multiplexer",
+        "relation": "equivalent_to",
+        "object": "three-state output group",
+        "subject_id": "multiplexer",
+        "object_id": "three-state output group"
+      },
+      "chain_formatted": "[derived: symmetric, d=1, conf=0.782] (multiplexer, equivalent_to, three-state output group)\n  [stored] (three-state output group, equivalent_to, multiplexer) [conf=0.920] | src: 'Logic_gate.txt::chunk_3 | A group of three-state outputs driving a line with a suitable control circuit is basically equivalent to a multiplexer, which may be physically distributed over separate devices or plug-in cards.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "three-state output group",
+            "equivalent_to",
+            "multiplexer"
+          ],
+          "subject": "three-state output group",
+          "relation": "equivalent_to",
+          "object": "multiplexer",
+          "source_texts": [
+            "Logic_gate.txt::chunk_3 | A group of three-state outputs driving a line with a suitable control circuit is basically equivalent to a multiplexer, which may be physically distributed over separate devices or plug-in cards."
+          ],
+          "confidence": 0.92
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 48,
+      "rule": "symmetric",
+      "depth": 1,
+      "confidence": 0.8075,
+      "fact": {
+        "subject": "object",
+        "relation": "distinct_from",
+        "object": "plain old data structure",
+        "subject_id": "object",
+        "object_id": "plain old data structure"
+      },
+      "chain_formatted": "[derived: symmetric, d=1, conf=0.807] (object, distinct_from, plain old data structure)\n  [stored] (plain old data structure, distinct_from, object) [conf=0.950] | src: 'Data_structure.txt::chunk_0 | In the context of object-oriented programming, records are known as plain old data structures to distinguish them from objects.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "plain old data structure",
+            "distinct_from",
+            "object"
+          ],
+          "subject": "plain old data structure",
+          "relation": "distinct_from",
+          "object": "object",
+          "source_texts": [
+            "Data_structure.txt::chunk_0 | In the context of object-oriented programming, records are known as plain old data structures to distinguish them from objects."
+          ],
+          "confidence": 0.95
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 49,
+      "rule": "symmetric",
+      "depth": 1,
+      "confidence": 0.85,
+      "fact": {
+        "subject": "universal Turing machine",
+        "relation": "equivalent_to",
+        "object": "recurrent architecture with rational weight",
+        "subject_id": "universal turing machine",
+        "object_id": "recurrent architecture with rational weight"
+      },
+      "chain_formatted": "[derived: symmetric, d=1, conf=0.850] (universal Turing machine, equivalent_to, recurrent architecture with rational weight)\n  [stored] (recurrent architecture with rational weight, equivalent_to, universal Turing machine) [conf=1.000] | src: 'Neural_network__machine_learning.txt::chunk_9 | A recurrent architecture with rational-valued weights (as opposed to full precision real number-valued weights) has the power of a universal Turing machine, using a finite number of neurons and linear connections.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "recurrent architecture with rational weight",
+            "equivalent_to",
+            "universal turing machine"
+          ],
+          "subject": "recurrent architecture with rational weight",
+          "relation": "equivalent_to",
+          "object": "universal Turing machine",
+          "source_texts": [
+            "Neural_network__machine_learning.txt::chunk_9 | A recurrent architecture with rational-valued weights (as opposed to full precision real number-valued weights) has the power of a universal Turing machine, using a finite number of neurons and linear connections."
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "user_verdict": true
+    },
+    {
+      "index": 50,
+      "rule": "symmetric",
+      "depth": 1,
+      "confidence": 0.816,
+      "fact": {
+        "subject": "X.75",
+        "relation": "interconnected_with",
+        "object": "public data network",
+        "subject_id": "x.75",
+        "object_id": "public data network"
+      },
+      "chain_formatted": "[derived: symmetric, d=1, conf=0.816] (X.75, interconnected_with, public data network)\n  [stored] (public data network, interconnected_with, X.75) [conf=0.960] | src: 'Computer_network.txt::chunk_2 | Public data networks in Europe, North America and Japan began using X.25 in the late 1970s and interconnected with X.75. This underlying infrastructure was used for expanding TCP/IP networks in the 1980s.'",
+      "source_edges": [
+        {
+          "edge_key": [
+            "public data network",
+            "interconnected_with",
+            "x.75"
+          ],
+          "subject": "public data network",
+          "relation": "interconnected_with",
+          "object": "X.75",
+          "source_texts": [
+            "Computer_network.txt::chunk_2 | Public data networks in Europe, North America and Japan began using X.25 in the late 1970s and interconnected with X.75. This underlying infrastructure was used for expanding TCP/IP networks in the 1980s."
+          ],
+          "confidence": 0.96
+        }
+      ],
+      "user_verdict": false
+    }
+  ],
+  "false_indices": [
+    3,
+    4,
+    5,
+    8,
+    16,
+    36,
+    50
+  ],
+  "review_note": "Reviewed assisted by AI, not completely hand-checked",
+  "acceptance_summary": {
+    "total": 50,
+    "true": 43,
+    "false": 7,
+    "overall_accuracy": 0.86,
+    "per_rule": {
+      "has_property_inheritance": {
+        "true": 16,
+        "false": 5,
+        "total": 21,
+        "accuracy": 0.7619
+      },
+      "part_of_transitivity": {
+        "true": 2,
+        "false": 0,
+        "total": 2,
+        "accuracy": 1.0
+      },
+      "is_a_transitivity": {
+        "true": 18,
+        "false": 1,
+        "total": 19,
+        "accuracy": 0.9474
+      },
+      "symmetric": {
+        "true": 7,
+        "false": 1,
+        "total": 8,
+        "accuracy": 0.875
+      }
+    }
+  },
+  "post_premise_removal": {
+    "removed_edge": [
+      "non-volatile memory",
+      "is_a",
+      "semiconductor memory"
+    ],
+    "source_db_unchanged": true,
+    "invalidated_immediately": 8,
+    "node_count": 3603,
+    "edge_count": 3448,
+    "derived_count": 83,
+    "counts_by_rule": {
+      "is_a_transitivity": 37,
+      "part_of_transitivity": 2,
+      "has_property_inheritance": 21,
+      "symmetric": 23
+    },
+    "counts_by_depth": {
+      "1": 79,
+      "2": 4
+    },
+    "elapsed_seconds": 0.010667500000010932,
+    "conflict_count": 0,
+    "override_count": 0,
+    "roundtrip_persistence_ok": true,
+    "removed_derived_keys": [
+      [
+        "eeprom",
+        "is_a",
+        "semiconductor memory"
+      ],
+      [
+        "eprom",
+        "is_a",
+        "semiconductor memory"
+      ],
+      [
+        "flash memory",
+        "is_a",
+        "semiconductor memory"
+      ],
+      [
+        "magnetic-core memory",
+        "is_a",
+        "semiconductor memory"
+      ],
+      [
+        "optical disc",
+        "is_a",
+        "semiconductor memory"
+      ],
+      [
+        "prom",
+        "is_a",
+        "semiconductor memory"
+      ],
+      [
+        "read-only memory",
+        "is_a",
+        "semiconductor memory"
+      ],
+      [
+        "rom",
+        "is_a",
+        "semiconductor memory"
+      ]
+    ]
+  }
+}

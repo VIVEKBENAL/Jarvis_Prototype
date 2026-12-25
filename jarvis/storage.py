@@ -25,9 +25,10 @@ from .models import (
     to_utc_iso,
     utc_now,
 )
+from .reasoning.models import DerivedFact, InferenceConflict, ReasoningConfig
 
-SCHEMA_VERSION = 2
-SUPPORTED_READ_VERSIONS = frozenset({1, SCHEMA_VERSION})
+SCHEMA_VERSION = 3
+SUPPORTED_READ_VERSIONS = frozenset({1, 2, SCHEMA_VERSION})
 
 _SECRET_KEY_RE = re.compile(
     r"(api[_-]?key|secret|token|password|passwd|bearer|credential|private[_-]?key|access[_-]?key|(?:^|[_-])auth(?:orization)?(?:$|[_-]))",
@@ -96,7 +97,50 @@ CREATE TABLE IF NOT EXISTS merges (
     reverted_at TEXT,
     payload_json TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS negated_facts (
+    source TEXT NOT NULL,
+    relation TEXT NOT NULL,
+    target TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    source_texts_json TEXT NOT NULL,
+    timestamp TEXT NOT NULL,
+    PRIMARY KEY (source, relation, target)
+);
+
+CREATE TABLE IF NOT EXISTS derived_facts (
+    subject TEXT NOT NULL,
+    relation TEXT NOT NULL,
+    object TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    rule TEXT NOT NULL,
+    depth INTEGER NOT NULL,
+    parent_keys_json TEXT NOT NULL,
+    source_edge_keys_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (subject, relation, object)
+);
+
+CREATE INDEX IF NOT EXISTS idx_derived_subject ON derived_facts(subject);
+CREATE INDEX IF NOT EXISTS idx_derived_object ON derived_facts(object);
+CREATE INDEX IF NOT EXISTS idx_derived_rule ON derived_facts(rule);
+
+CREATE TABLE IF NOT EXISTS inference_conflicts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject TEXT NOT NULL,
+    relation TEXT NOT NULL,
+    object TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    resolution TEXT NOT NULL,
+    conflicting_facts_json TEXT NOT NULL,
+    timestamp TEXT NOT NULL
+);
 """
+
+_SCHEMA_STATEMENTS: tuple[str, ...] = tuple(
+    stmt.strip() for stmt in _SCHEMA_SQL.split(";") if stmt.strip()
+)
 
 
 def sanitize_config_dict(value: Any) -> Any:
@@ -173,6 +217,7 @@ class SaveStats:
     edges_deleted: int = 0
     contradictions_inserted: int = 0
     merges_upserted: int = 0
+    derived_facts_upserted: int = 0
 
 
 class SQLiteStorage:
@@ -217,14 +262,91 @@ class SQLiteStorage:
     def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
         self.close()
 
-    def _ensure_schema(self, conn: sqlite3.Connection) -> None:
-        conn.executescript(_SCHEMA_SQL)
+    def _table_exists(self, conn: sqlite3.Connection, table_name: str) -> bool:
+        return (
+            conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+                (table_name,),
+            ).fetchone()
+            is not None
+        )
+
+    def _apply_schema_ddl(self, conn: sqlite3.Connection) -> None:
+        for stmt in _SCHEMA_STATEMENTS:
+            conn.execute(stmt)
         cols = {
             row["name"]
             for row in conn.execute("PRAGMA table_info(contradictions)").fetchall()
         }
         if "merge_id" not in cols:
             conn.execute("ALTER TABLE contradictions ADD COLUMN merge_id TEXT")
+
+    def _ensure_schema(self, conn: sqlite3.Connection) -> None:
+        if self._has_existing_metadata(conn):
+            ver_row = conn.execute(
+                "SELECT value FROM metadata WHERE key = 'schema_version'"
+            ).fetchone()
+            if ver_row is not None:
+                version = int(ver_row["value"])
+                if version not in SUPPORTED_READ_VERSIONS:
+                    raise ValueError(
+                        f"Unsupported JARVIS schema_version {version}; expected {SCHEMA_VERSION}"
+                    )
+        self._apply_schema_ddl(conn)
+
+    def migrate(self) -> int:
+        """Safely migrate an older v1/v2 SQLite database to SCHEMA_VERSION transactionally."""
+        if not self._is_memory and not self.db_path.exists():
+            raise FileNotFoundError(f"SQLite database not found: {self.db_path}")
+
+        conn = self._get_connection()
+        if not self._has_existing_metadata(conn):
+            raise ValueError(
+                f"Database {self.db_path} does not contain JARVIS schema metadata"
+            )
+        ver_row = conn.execute(
+            "SELECT value FROM metadata WHERE key = 'schema_version'"
+        ).fetchone()
+        version = int(ver_row["value"]) if ver_row is not None else 0
+        if version not in SUPPORTED_READ_VERSIONS:
+            raise ValueError(
+                f"Unsupported JARVIS schema_version {version}; expected {SCHEMA_VERSION}"
+            )
+
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            self._apply_schema_ddl(conn)
+            has_reasoning_cfg = (
+                conn.execute(
+                    "SELECT 1 FROM metadata WHERE key = 'reasoning_config'"
+                ).fetchone()
+                is not None
+            )
+            entries = [
+                ("schema_version", str(SCHEMA_VERSION)),
+                ("updated_at_utc", to_utc_iso(utc_now())),
+            ]
+            if not has_reasoning_cfg:
+                entries.append(
+                    (
+                        "reasoning_config",
+                        json.dumps(
+                            sanitize_config_dict(ReasoningConfig().to_dict()),
+                            sort_keys=True,
+                        ),
+                    )
+                )
+            conn.executemany(
+                "INSERT INTO metadata (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                entries,
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+        return SCHEMA_VERSION
 
     def _has_existing_metadata(self, conn: sqlite3.Connection) -> bool:
         row = conn.execute(
@@ -248,6 +370,16 @@ class SQLiteStorage:
             ("graph_config", serialize_graph_config(graph.config, extra=extra_config)),
             ("updated_at_utc", to_utc_iso(utc_now())),
         ]
+        if graph.reasoning_config is not None:
+            entries.append(
+                (
+                    "reasoning_config",
+                    json.dumps(
+                        sanitize_config_dict(graph.reasoning_config.to_dict()),
+                        sort_keys=True,
+                    ),
+                )
+            )
         conn.executemany(
             "INSERT INTO metadata (key, value) VALUES (?, ?) "
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -417,6 +549,105 @@ class SQLiteStorage:
         )
         return len(rows)
 
+    def _upsert_negated_facts(
+        self,
+        conn: sqlite3.Connection,
+        items: list[tuple[tuple[str, str, str], dict[str, Any]]],
+    ) -> int:
+        if not items:
+            return 0
+        rows = [
+            (
+                key[0],
+                key[1],
+                key[2],
+                float(payload.get("confidence", 1.0)),
+                json.dumps(list(payload.get("source_texts", ()))),
+                to_utc_iso(payload.get("timestamp", utc_now())),
+            )
+            for key, payload in items
+        ]
+        conn.executemany(
+            """
+            INSERT INTO negated_facts (
+                source, relation, target, confidence, source_texts_json, timestamp
+            ) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(source, relation, target) DO UPDATE SET
+                confidence = excluded.confidence,
+                source_texts_json = excluded.source_texts_json,
+                timestamp = excluded.timestamp
+            """,
+            rows,
+        )
+        return len(rows)
+
+    def _upsert_derived_facts(
+        self, conn: sqlite3.Connection, facts: list[DerivedFact]
+    ) -> int:
+        if not facts:
+            return 0
+        rows = [
+            (
+                df.subject,
+                df.relation,
+                df.object,
+                float(df.confidence),
+                df.rule,
+                int(df.depth),
+                json.dumps([list(k) for k in df.parent_keys]),
+                json.dumps([list(k) for k in df.source_edge_keys]),
+                to_utc_iso(df.created_at),
+                to_utc_iso(df.updated_at),
+            )
+            for df in facts
+        ]
+        conn.executemany(
+            """
+            INSERT INTO derived_facts (
+                subject, relation, object, confidence, rule, depth,
+                parent_keys_json, source_edge_keys_json, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(subject, relation, object) DO UPDATE SET
+                confidence = excluded.confidence,
+                rule = excluded.rule,
+                depth = excluded.depth,
+                parent_keys_json = excluded.parent_keys_json,
+                source_edge_keys_json = excluded.source_edge_keys_json,
+                created_at = excluded.created_at,
+                updated_at = excluded.updated_at
+            """,
+            rows,
+        )
+        return len(rows)
+
+    def _insert_inference_conflicts(
+        self, conn: sqlite3.Connection, conflicts: list[InferenceConflict]
+    ) -> int:
+        if not conflicts:
+            return 0
+        rows = [
+            (
+                c.subject,
+                c.relation,
+                c.object,
+                c.reason,
+                c.resolution,
+                json.dumps(sanitize_config_dict(c.conflicting_facts), sort_keys=True),
+                to_utc_iso(c.timestamp),
+            )
+            for c in conflicts
+        ]
+        conn.executemany(
+            """
+            INSERT INTO inference_conflicts (
+                subject, relation, object, reason, resolution,
+                conflicting_facts_json, timestamp
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            rows,
+        )
+        return len(rows)
+
     def save(
         self,
         graph: KnowledgeGraph,
@@ -425,7 +656,16 @@ class SQLiteStorage:
     ) -> SaveStats:
         """Persist graph state atomically, writing only changed rows when incremental."""
         conn = self._get_connection()
-        self._ensure_schema(conn)
+        if self._has_existing_metadata(conn):
+            ver_row = conn.execute(
+                "SELECT value FROM metadata WHERE key = 'schema_version'"
+            ).fetchone()
+            if ver_row is not None:
+                version = int(ver_row["value"])
+                if version not in SUPPORTED_READ_VERSIONS:
+                    raise ValueError(
+                        f"Unsupported JARVIS schema_version {version}; expected {SCHEMA_VERSION}"
+                    )
 
         can_incremental = (
             incremental
@@ -438,7 +678,11 @@ class SQLiteStorage:
 
         conn.execute("BEGIN IMMEDIATE")
         try:
+            self._apply_schema_ddl(conn)
             if not can_incremental:
+                conn.execute("DELETE FROM derived_facts")
+                conn.execute("DELETE FROM inference_conflicts")
+                conn.execute("DELETE FROM negated_facts")
                 conn.execute("DELETE FROM edges")
                 conn.execute("DELETE FROM nodes")
                 conn.execute("DELETE FROM contradictions")
@@ -449,6 +693,11 @@ class SQLiteStorage:
                 merges_up = self._upsert_merges(
                     conn, list(enumerate(graph.merge_history))
                 )
+                self._upsert_negated_facts(conn, list(graph.negated_facts.items()))
+                derived_up = self._upsert_derived_facts(
+                    conn, list(graph.derived_facts.values())
+                )
+                self._insert_inference_conflicts(conn, list(graph.inference_conflicts))
                 self._upsert_metadata(conn, graph, extra_config=extra_config)
                 stats = SaveStats(
                     mode="full",
@@ -456,6 +705,7 @@ class SQLiteStorage:
                     edges_upserted=edges_up,
                     contradictions_inserted=contras,
                     merges_upserted=merges_up,
+                    derived_facts_upserted=derived_up,
                 )
             else:
                 edges_del = 0
@@ -466,6 +716,12 @@ class SQLiteStorage:
                         edge_keys,
                     )
                     edges_del = len(edge_keys)
+
+                if graph._deleted_negated:
+                    conn.executemany(
+                        "DELETE FROM negated_facts WHERE source = ? AND relation = ? AND target = ?",
+                        list(graph._deleted_negated),
+                    )
 
                 nodes_del = 0
                 if graph._deleted_nodes:
@@ -485,6 +741,11 @@ class SQLiteStorage:
                 dirty_edges = [
                     graph.edges[key] for key in graph._dirty_edges if key in graph.edges
                 ]
+                dirty_negated = [
+                    (key, graph.negated_facts[key])
+                    for key in graph._dirty_negated
+                    if key in graph.negated_facts
+                ]
                 new_contras = graph.contradictions[graph._persisted_contradiction_count :]
                 dirty_merges = [
                     (seq, rec)
@@ -494,8 +755,21 @@ class SQLiteStorage:
 
                 nodes_up = self._upsert_nodes(conn, dirty_nodes)
                 edges_up = self._upsert_edges(conn, dirty_edges)
+                self._upsert_negated_facts(conn, dirty_negated)
                 contras = self._insert_contradictions(conn, new_contras)
                 merges_up = self._upsert_merges(conn, dirty_merges)
+
+                derived_up = 0
+                if graph._derived_dirty:
+                    conn.execute("DELETE FROM derived_facts")
+                    conn.execute("DELETE FROM inference_conflicts")
+                    derived_up = self._upsert_derived_facts(
+                        conn, list(graph.derived_facts.values())
+                    )
+                    self._insert_inference_conflicts(
+                        conn, list(graph.inference_conflicts)
+                    )
+
                 self._upsert_metadata(conn, graph, extra_config=extra_config)
                 stats = SaveStats(
                     mode="incremental",
@@ -505,6 +779,7 @@ class SQLiteStorage:
                     edges_deleted=edges_del,
                     contradictions_inserted=contras,
                     merges_upserted=merges_up,
+                    derived_facts_upserted=derived_up,
                 )
 
             conn.execute("COMMIT")
@@ -540,6 +815,10 @@ class SQLiteStorage:
 
         config = deserialize_graph_config(meta_rows.get("graph_config"))
         graph = KnowledgeGraph(config=config)
+        if "reasoning_config" in meta_rows:
+            graph.reasoning_config = ReasoningConfig.from_dict(
+                json.loads(meta_rows["reasoning_config"])
+            )
 
         for row in conn.execute("SELECT * FROM nodes").fetchall():
             node = ConceptNode(
@@ -599,13 +878,7 @@ class SQLiteStorage:
                 )
             )
 
-        has_merges_table = (
-            conn.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='merges'"
-            ).fetchone()
-            is not None
-        )
-        if has_merges_table:
+        if self._table_exists(conn, "merges"):
             for row in conn.execute("SELECT * FROM merges ORDER BY seq ASC").fetchall():
                 payload = json.loads(row["payload_json"])
                 graph.restore_merge(
@@ -634,6 +907,54 @@ class SQLiteStorage:
                             tuple(k) for k in payload.get("self_loops_dropped", [])
                         ],
                         conflicts_detected=payload.get("conflicts_detected", []),
+                    )
+                )
+
+        if self._table_exists(conn, "negated_facts"):
+            for row in conn.execute("SELECT * FROM negated_facts").fetchall():
+                graph.restore_negated_fact(
+                    (row["source"], row["relation"], row["target"]),
+                    {
+                        "confidence": float(row["confidence"]),
+                        "source_texts": json.loads(row["source_texts_json"]),
+                        "timestamp": from_utc_iso(row["timestamp"]),
+                    },
+                )
+
+        if self._table_exists(conn, "derived_facts"):
+            for row in conn.execute("SELECT * FROM derived_facts").fetchall():
+                graph.restore_derived_fact(
+                    DerivedFact(
+                        subject=row["subject"],
+                        relation=row["relation"],
+                        object=row["object"],
+                        confidence=float(row["confidence"]),
+                        rule=row["rule"],
+                        depth=int(row["depth"]),
+                        parent_keys=tuple(
+                            tuple(k) for k in json.loads(row["parent_keys_json"])
+                        ),
+                        source_edge_keys=tuple(
+                            tuple(k) for k in json.loads(row["source_edge_keys_json"])
+                        ),
+                        created_at=from_utc_iso(row["created_at"]),
+                        updated_at=from_utc_iso(row["updated_at"]),
+                    )
+                )
+
+        if self._table_exists(conn, "inference_conflicts"):
+            for row in conn.execute(
+                "SELECT * FROM inference_conflicts ORDER BY id ASC"
+            ).fetchall():
+                graph.restore_inference_conflict(
+                    InferenceConflict(
+                        subject=row["subject"],
+                        relation=row["relation"],
+                        object=row["object"],
+                        reason=row["reason"],
+                        resolution=row["resolution"],
+                        conflicting_facts=json.loads(row["conflicting_facts_json"]),
+                        timestamp=from_utc_iso(row["timestamp"]),
                     )
                 )
 

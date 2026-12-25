@@ -8,7 +8,8 @@ JARVIS is a persistent, typed, weighted knowledge graph memory and sparse subgra
 - **Extraction (`jarvis/llm.py`, `jarvis/extractor.py`)**: Extracts structured `Triple` assertions via an LLM client with automatic deterministic regex fallback (including negation).
 - **Sparse Subgraph BFS Querying (`jarvis/query.py`)**: Activates query seed concepts and runs bounded, weight-prioritized breadth-first traversal to retrieve a compact grounded context.
 - **Dynamic Memory Lifecycle (`jarvis/graph.py`)**: Supports asymptotic reinforcement on repeated assertions/queries, UTC elapsed-time and step-based decay/pruning, and configurable contradiction resolution (explicit negation, antonym relations, exclusive/functional relations).
-- **SQLite Persistence (`jarvis/storage.py`)**: Transactional SQLite backend (`schema_version = 2`) with incremental dirty-row saves, UTC ISO-8601 timestamps, atomic rollback, secret stripping, and persistent reversible merge history.
+- **SQLite Persistence (`jarvis/storage.py`)**: Transactional SQLite backend (`schema_version = 3`) with incremental dirty-row saves, UTC ISO-8601 timestamps, atomic rollback, secret stripping, persistent reversible merge history, and schema v1/v2-to-v3 migration.
+- **Symbolic Reasoning (`jarvis/reasoning/`)**: Indexed semi-naive forward chaining (`IS_A` transitivity, approved `PART_OF` transitivity, specific-predicate `HAS_PROPERTY` inheritance, Strict Core `SYMMETRIC`), exception/negation/conflict handling, dependency invalidation on edge changes or `unmerge`, separate `derived_facts` storage (never reinforcing stored edges), query `stored`/`derived` labeling with toggle, and `explain(fact)` down to stored edges and source sentences.
 - **Entity Merging (`jarvis/merging.py`)**: Reversible `merge_nodes` / `unmerge` (handling self-loops and semantic edge conflicts explicitly), dry-run `propose_merges`, WordNet + SimLex-999 dataset tooling, and `auto_merge=False` by default.
 
 ## Setup
@@ -161,3 +162,25 @@ Design B filters all unordered node pairs locally (`best_bi_encoder_full` with `
   - **Before**: `3,768` nodes, `3,469` edges, `578` connected components
   - **After (`data/corpus_stage1_copy.db`)**: **`3,603` nodes** (`-165`), **`3,449` edges** (`-20`), **`502` connected components** (`-76`)
   - **Verified reversible**: Single-merge `unmerge(merge_id)` and full reverse-order `unmerge("all")` after SQLite reload on a temporary verification copy restored the exact original counts (`3,768` nodes, `3,469` edges, `578` connected components, `0` active merges). `auto_merge` remains `False` by default.
+
+## Stage 1.5: Symbolic Reasoning Engine v0.1 (`jarvis/reasoning/`, `scripts/stage1_5_reasoning.py`)
+
+Symbolic forward chaining (`max_depth=3`, `confidence_decay=0.85`, `0` LLM calls during inference) evaluated on a schema-v3 copy (`data/corpus_stage1_reasoning.db`) of the Stage 1 merged graph (`data/corpus_stage1_copy.db`, leaving both `data/corpus.db` and `data/corpus_stage1_copy.db` untouched):
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.stage1_5_reasoning
+.\.venv\Scripts\python.exe -m scripts.stage1_5_reasoning --finalize --false-indices 3,4,5,8,16,36,50
+```
+
+- **Approved mappings**: `IS_A` Recommended (`is_a`, `is_type_of`, `classified_as`, `type_of`, `is_subclass_of`, `is_form_of`), `PART_OF` approved subset (`part_of`, `is_part_of`, `component_of`, `is_core_part_of` — `critical_part_of` excluded), `HAS_PROPERTY` Recommended (typed `has_*` property predicates + `has`, preserving specific predicates on inherited facts), and `SYMMETRIC` Strict Core only (`equivalent_to`, `contrasts_with`, `interacts_with`, `distinct_from`, `alternative_to`, `synonymous_with`, `opposite_of`, `differs_from`, `connected_to`, `interconnected_with`); `"is"`, `is_example_of`, `example_of`, `includes`, and `related_to` remain unmapped.
+- **Initial run counts (`0.0110s`)**: **`91` derived facts** (`87` at depth `1`, `4` at depth `2`; `0` overrides blocked, `0` conflicts): `is_a_transitivity = 45`, `part_of_transitivity = 2`, `has_property_inheritance = 21`, `symmetric = 23`.
+- **50-fact sample acceptance (`results/stage1_5_reasoning_sample.json`, `results/stage1_5_acceptance_sample.md`)**: Included all `2` `PART_OF` and all `21` inherited `HAS_PROPERTY` facts plus `27` randomly sampled `IS_A`/`SYMMETRIC` facts (`seed=42`). Verdicts were **reviewed assisted by AI, not completely hand-checked** (`FALSE = 3, 4, 5, 8, 16, 36, 50`; all others `TRUE`):
+  - **Overall**: **`43 / 50`** (`86.0%`)
+  - **`is_a_transitivity`**: **`18 / 19`** (`94.7%`; `1` false: `#36`)
+  - **`part_of_transitivity`**: **`2 / 2`** (`100.0%`)
+  - **`has_property_inheritance`**: **`16 / 21`** (`76.2%`; `5` false: `#3, #4, #5, #8, #16`)
+  - **`symmetric`**: **`7 / 8`** (`87.5%`; `1` false: `#50`)
+- **Observed limitations**:
+  - **Quantifiers flattened during extraction**: Phrases like `"many/some X"` were extracted as unqualified `"X"` assertions, causing over-broad inheritance (e.g. `"many high-level languages have built-in data structure support"` inheriting to `Superplan`, `#16`).
+  - **Upstream false premise**: The stored wrong premise `"non-volatile memory is_a semiconductor memory"` corrupted downstream conclusions (affecting sample items **`29–31, 36, 39, 41`**). Removing that single stored edge on the reasoning copy `data/corpus_stage1_reasoning.db` only (without tuning rules) immediately invalidated `8` derived facts (`eeprom`, `eprom`, `flash memory`, `magnetic-core memory`, `optical disc`, `prom`, `read-only memory`, `rom` `is_a semiconductor memory`) and recomputed to **`83` derived facts** in `0.0107s` (`is_a_transitivity = 37`, `part_of_transitivity = 2`, `has_property_inheritance = 21`, `symmetric = 23`).
+  - **Superscripts flattened by `fetch_corpus.py`**: Wikipedia superscripts were stripped/flattened (e.g. $2^r - 1 \to$ `2r - 1`, $2^r - r - 1 \to$ `2r - r - 1`), affecting inherited Hamming-code formulas (`#4, #5, #8`).

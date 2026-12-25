@@ -7,7 +7,7 @@ from collections import deque
 from dataclasses import dataclass
 
 from .graph import KnowledgeGraph
-from .models import KnowledgeEdge, QueryResult, Triple, normalize_concept
+from .models import KnowledgeEdge, QueryFact, QueryResult, Triple, normalize_concept
 
 _STOPWORDS: frozenset[str] = frozenset(
     {
@@ -69,6 +69,7 @@ class BFSQueryConfig:
     hop_decay: float = 0.6
     include_incoming: bool = True
     reinforce_on_query: bool = True
+    use_reasoning: bool = True
 
 
 class BFSQueryEngine:
@@ -127,12 +128,22 @@ class BFSQueryEngine:
         max_nodes: int | None = None,
         max_edges: int | None = None,
         reinforce: bool | None = None,
+        use_reasoning: bool | None = None,
     ) -> QueryResult:
         """Activate seeds and traverse a sparse weighted subgraph via BFS."""
         depth_limit = self.config.max_depth if max_depth is None else max_depth
         node_limit = self.config.max_nodes if max_nodes is None else max_nodes
         edge_limit = self.config.max_edges if max_edges is None else max_edges
         do_reinforce = self.config.reinforce_on_query if reinforce is None else reinforce
+        cfg_reasoning_enabled = (
+            self.graph.reasoning_config.enabled
+            if self.graph.reasoning_config is not None
+            else True
+        )
+        do_reasoning = (
+            (self.config.use_reasoning if use_reasoning is None else bool(use_reasoning))
+            and cfg_reasoning_enabled
+        )
 
         seeds = self.find_seed_nodes(query_text)
         if not seeds:
@@ -144,6 +155,9 @@ class BFSQueryEngine:
                 triples=[],
                 paths=[],
                 context="",
+                derived_facts=[],
+                facts=[],
+                reasoning_used=do_reasoning,
             )
 
         activated: dict[str, float] = {}
@@ -225,8 +239,69 @@ class BFSQueryEngine:
             for nid in activated:
                 self.graph.record_node_access(nid)
 
-        triples = [self._edge_to_triple(edge) for edge in ordered_edges]
-        context = self._format_context(ordered_edges, triples)
+        stored_facts = [
+            QueryFact(
+                triple=self._edge_to_triple(edge),
+                status="stored",
+                confidence=edge.confidence,
+                weight=edge.weight,
+                rule=None,
+                depth=0,
+                key=edge.key,
+            )
+            for edge in ordered_edges
+        ]
+
+        matched_derived: list = []
+        derived_query_facts: list[QueryFact] = []
+        if do_reasoning and self.graph.derived_facts:
+            seed_set = set(seed_ids)
+            active_set = set(activated)
+            candidates = []
+            for df in self.graph.derived_facts.values():
+                if df.key in self.graph.edges:
+                    continue
+                if df.subject in active_set or (
+                    self.config.include_incoming and df.object in active_set
+                ):
+                    candidates.append(df)
+            candidates.sort(
+                key=lambda d: (
+                    0 if d.subject in seed_set else (1 if d.object in seed_set else 2),
+                    d.depth,
+                    -d.confidence,
+                    d.subject,
+                    d.relation,
+                    d.object,
+                )
+            )
+            matched_derived = candidates[:edge_limit]
+            for df in matched_derived:
+                src_lbl = (
+                    self.graph.nodes[df.subject].label
+                    if df.subject in self.graph.nodes
+                    else df.subject
+                )
+                obj_lbl = (
+                    self.graph.nodes[df.object].label
+                    if df.object in self.graph.nodes
+                    else df.object
+                )
+                derived_query_facts.append(
+                    QueryFact(
+                        triple=df.to_triple(subject_label=src_lbl, object_label=obj_lbl),
+                        status="derived",
+                        confidence=df.confidence,
+                        weight=None,
+                        rule=df.rule,
+                        depth=df.depth,
+                        key=df.key,
+                    )
+                )
+
+        all_facts = [*stored_facts, *derived_query_facts]
+        triples = [fact.triple for fact in all_facts]
+        context = self._format_context(all_facts)
 
         return QueryResult(
             query=query_text,
@@ -236,6 +311,9 @@ class BFSQueryEngine:
             triples=triples,
             paths=paths,
             context=context,
+            derived_facts=matched_derived,
+            facts=all_facts,
+            reasoning_used=do_reasoning,
         )
 
     def _edge_to_triple(self, edge: KnowledgeEdge) -> Triple:
@@ -250,9 +328,18 @@ class BFSQueryEngine:
         )
 
     @staticmethod
-    def _format_context(edges: list[KnowledgeEdge], triples: list[Triple]) -> str:
-        lines = [
-            f"- {t.subject} --[{t.relation} (w={e.weight:.2f})]--> {t.object}"
-            for e, t in zip(edges, triples)
-        ]
+    def _format_context(facts: list[QueryFact]) -> str:
+        lines: list[str] = []
+        for fact in facts:
+            t = fact.triple
+            if fact.status == "stored":
+                w = 0.0 if fact.weight is None else fact.weight
+                lines.append(
+                    f"- {t.subject} --[{t.relation} (w={w:.2f}, stored)]--> {t.object}"
+                )
+            else:
+                lines.append(
+                    f"- {t.subject} --[{t.relation} (derived: {fact.rule}, d={fact.depth}, "
+                    f"conf={fact.confidence:.2f})]--> {t.object}"
+                )
         return "\n".join(lines)

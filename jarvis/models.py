@@ -193,6 +193,19 @@ class MergeRecord:
     conflicts_detected: list[dict[str, Any]] = field(default_factory=list)
 
 
+@dataclass(slots=True)
+class QueryFact:
+    """A retrieved fact explicitly labeled as 'stored' or 'derived'."""
+
+    triple: Triple
+    status: str  # "stored" | "derived"
+    confidence: float = 1.0
+    weight: float | None = None
+    rule: str | None = None
+    depth: int = 0
+    key: tuple[str, str, str] | None = None
+
+
 @dataclass
 class QueryResult:
     """Sparse activated subgraph returned by the BFS query engine."""
@@ -204,3 +217,6 @@ class QueryResult:
     triples: list[Triple]
     paths: list[list[tuple[str, str, str]]] = field(default_factory=list)
     context: str = ""
+    derived_facts: list[Any] = field(default_factory=list)
+    facts: list[QueryFact] = field(default_factory=list)
+    reasoning_used: bool = False

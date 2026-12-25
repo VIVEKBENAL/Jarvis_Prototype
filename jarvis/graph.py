@@ -7,7 +7,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterable
+from typing import TYPE_CHECKING, Any, Iterable
 
 from .models import (
     ConceptNode,
@@ -20,6 +20,9 @@ from .models import (
     normalize_relation,
     to_utc_timestamp,
 )
+
+if TYPE_CHECKING:
+    from .reasoning.models import DerivedFact, InferenceConflict, ReasoningConfig
 
 DEFAULT_EXCLUSIVE_RELATIONS: frozenset[str] = frozenset(
     {
@@ -154,6 +157,10 @@ class KnowledgeGraph:
         self.config = config or GraphConfig()
         self.nodes: dict[str, ConceptNode] = {}
         self.edges: dict[tuple[str, str, str], KnowledgeEdge] = {}
+        self.negated_facts: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self.derived_facts: dict[tuple[str, str, str], DerivedFact] = {}
+        self.inference_conflicts: list[InferenceConflict] = []
+        self.reasoning_config: ReasoningConfig | None = None
         self.contradictions: list[ContradictionRecord] = []
         self.merge_history: list[MergeRecord] = []
         self._outgoing: dict[str, set[tuple[str, str, str]]] = {}
@@ -165,11 +172,15 @@ class KnowledgeGraph:
         self._deleted_nodes: set[str] = set()
         self._dirty_edges: set[tuple[str, str, str]] = set()
         self._deleted_edges: set[tuple[str, str, str]] = set()
+        self._dirty_negated: set[tuple[str, str, str]] = set()
+        self._deleted_negated: set[tuple[str, str, str]] = set()
         self._dirty_merges: set[str] = set()
         self._deleted_contradiction_merge_ids: set[str] = set()
         self._persisted_contradiction_count: int = 0
+        self._derived_dirty: bool = False
         self._config_dirty: bool = True
         self._sync_origin: str | None = None
+        self._mutation_seq: int = 0
 
     @property
     def is_dirty(self) -> bool:
@@ -179,8 +190,11 @@ class KnowledgeGraph:
             or bool(self._deleted_nodes)
             or bool(self._dirty_edges)
             or bool(self._deleted_edges)
+            or bool(self._dirty_negated)
+            or bool(self._deleted_negated)
             or bool(self._dirty_merges)
             or bool(self._deleted_contradiction_merge_ids)
+            or self._derived_dirty
             or self._config_dirty
             or len(self.contradictions) > self._persisted_contradiction_count
         )
@@ -194,8 +208,11 @@ class KnowledgeGraph:
             + len(self._deleted_nodes)
             + len(self._dirty_edges)
             + len(self._deleted_edges)
+            + len(self._dirty_negated)
+            + len(self._deleted_negated)
             + len(self._dirty_merges)
             + len(self._deleted_contradiction_merge_ids)
+            + (1 if self._derived_dirty else 0)
             + new_contradictions
         )
 
@@ -205,9 +222,12 @@ class KnowledgeGraph:
         self._deleted_nodes.clear()
         self._dirty_edges.clear()
         self._deleted_edges.clear()
+        self._dirty_negated.clear()
+        self._deleted_negated.clear()
         self._dirty_merges.clear()
         self._deleted_contradiction_merge_ids.clear()
         self._persisted_contradiction_count = len(self.contradictions)
+        self._derived_dirty = False
         self._config_dirty = False
         if sync_origin is not None:
             self._sync_origin = sync_origin
@@ -256,6 +276,74 @@ class KnowledgeGraph:
     def restore_merge(self, record: MergeRecord) -> None:
         """Append a preconstructed MergeRecord during storage load."""
         self.merge_history.append(record)
+
+    def restore_negated_fact(
+        self, key: tuple[str, str, str], payload: dict[str, Any]
+    ) -> None:
+        """Insert a preconstructed negated assertion during storage load."""
+        self.negated_facts[key] = payload
+
+    def restore_derived_fact(self, fact: DerivedFact) -> None:
+        """Insert a preconstructed DerivedFact during storage load."""
+        self.derived_facts[fact.key] = fact
+
+    def restore_inference_conflict(self, conflict: InferenceConflict) -> None:
+        """Append a preconstructed InferenceConflict during storage load."""
+        self.inference_conflicts.append(conflict)
+
+    def invalidate_derived_for_edges(
+        self, edge_keys: Iterable[tuple[str, str, str]]
+    ) -> int:
+        """Remove any cached derived facts that match or depend on `edge_keys`."""
+        targets = set(edge_keys)
+        if not targets or not self.derived_facts:
+            return 0
+        stale = [
+            key
+            for key, df in self.derived_facts.items()
+            if key in targets or any(src in targets for src in df.source_edge_keys)
+        ]
+        for key in stale:
+            self.derived_facts.pop(key, None)
+        if stale:
+            self._derived_dirty = True
+        return len(stale)
+
+    def set_reasoning_results(
+        self,
+        derived: dict[tuple[str, str, str], DerivedFact],
+        conflicts: list[InferenceConflict],
+    ) -> None:
+        """Replace cached derived facts and reasoning conflicts, tracking dirtiness."""
+        prev_sig = {
+            k: (df.rule, df.depth, round(df.confidence, 9), df.parent_keys, df.source_edge_keys)
+            for k, df in self.derived_facts.items()
+        }
+        next_sig = {
+            k: (df.rule, df.depth, round(df.confidence, 9), df.parent_keys, df.source_edge_keys)
+            for k, df in derived.items()
+        }
+        prev_conf_sig = [
+            (c.subject, c.relation, c.object, c.reason, c.resolution)
+            for c in self.inference_conflicts
+        ]
+        next_conf_sig = [
+            (c.subject, c.relation, c.object, c.reason, c.resolution)
+            for c in conflicts
+        ]
+        if prev_sig != next_sig or prev_conf_sig != next_conf_sig:
+            self._derived_dirty = True
+        self.derived_facts = dict(derived)
+        self.inference_conflicts = list(conflicts)
+
+    def remove_edge(
+        self, subject: str, relation: str, obj: str
+    ) -> KnowledgeEdge | None:
+        """Remove a stored edge by subject, relation, and object and invalidate dependents."""
+        s_id = self._resolve_node_id(subject)
+        o_id = self._resolve_node_id(obj)
+        rel = normalize_relation(relation)
+        return self._remove_edge((s_id, rel, o_id))
 
     def add_node(
         self,
@@ -337,6 +425,8 @@ class KnowledgeGraph:
         self._outgoing.setdefault(edge.source, set()).add(edge.key)
         self._incoming.setdefault(edge.target, set()).add(edge.key)
         self._mark_edge_dirty(edge.key)
+        self._mutation_seq += 1
+        self.invalidate_derived_for_edges((edge.key,))
 
     def _remove_edge(self, key: tuple[str, str, str]) -> KnowledgeEdge | None:
         edge = self.edges.pop(key, None)
@@ -347,6 +437,8 @@ class KnowledgeGraph:
         if key[2] in self._incoming:
             self._incoming[key[2]].discard(key)
         self._mark_edge_deleted(key)
+        self._mutation_seq += 1
+        self.invalidate_derived_for_edges((key,))
         return edge
 
     def _apply_conflict_to_edge(
@@ -452,9 +544,24 @@ class KnowledgeGraph:
     def _handle_negated_triple(
         self, triple: Triple, s_id: str, rel: str, o_id: str, ts: float
     ) -> list[ContradictionRecord]:
-        """Handle an explicitly negated triple by weakening or removing matching facts."""
+        """Handle an explicitly negated triple by weakening/removing matching facts and blocking inference."""
+        neg_key = (s_id, rel, o_id)
+        prior = self.negated_facts.get(neg_key)
+        texts = list(prior.get("source_texts", [])) if prior else []
+        if triple.source_text and triple.source_text not in texts:
+            texts.append(triple.source_text)
+        self.negated_facts[neg_key] = {
+            "confidence": clamp_unit(triple.confidence),
+            "source_texts": texts,
+            "timestamp": ts,
+        }
+        self._deleted_negated.discard(neg_key)
+        self._dirty_negated.add(neg_key)
+        self._mutation_seq += 1
+        self.invalidate_derived_for_edges((neg_key,))
+
         records: list[ContradictionRecord] = []
-        existing = self.edges.get((s_id, rel, o_id))
+        existing = self.edges.get(neg_key)
         if existing is None:
             return records
 
@@ -534,13 +641,22 @@ class KnowledgeGraph:
         o_id = self._resolve_node_id(cleaned.object)
 
         key = (s_id, rel, o_id)
+        if key in self.negated_facts and self.config.contradiction_policy != "keep_both":
+            self.negated_facts.pop(key, None)
+            self._dirty_negated.discard(key)
+            self._deleted_negated.add(key)
+
         if key in self.edges:
+            prev_conf = self.edges[key].confidence
             edge = self.reinforce_edge(
                 key,
                 confidence=cleaned.confidence,
                 source_text=cleaned.source_text,
                 now=ts,
             )
+            if edge is not None and edge.confidence != prev_conf:
+                self._mutation_seq += 1
+                self.invalidate_derived_for_edges((key,))
             return edge, records
 
         source_texts = [cleaned.source_text] if cleaned.source_text else []
@@ -665,6 +781,8 @@ class KnowledgeGraph:
                     modified_before_map[new_key] = _snapshot_edge(existing)
                 self._combine_edge_into(existing, edge, ts)
                 self._mark_edge_dirty(new_key)
+                self._mutation_seq += 1
+                self.invalidate_derived_for_edges((new_key,))
                 continue
 
             # Redirected edge does not collide with an identical key; check semantic conflicts
@@ -1025,6 +1143,8 @@ class KnowledgeGraph:
             "edge_count": len(self.edges),
             "contradiction_count": len(self.contradictions),
             "merge_count": sum(1 for m in self.merge_history if not m.reverted),
+            "derived_fact_count": len(self.derived_facts),
+            "inference_conflict_count": len(self.inference_conflicts),
             "avg_weight": sum(weights) / len(weights) if weights else 0.0,
             "max_weight": max(weights) if weights else 0.0,
             "min_weight": min(weights) if weights else 0.0,
