@@ -10,6 +10,7 @@ Guarantees:
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
@@ -17,14 +18,15 @@ import statistics
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 os.environ.setdefault("HF_DEACTIVATE_ASYNC_LOAD", "1")
 
+from jarvis.llm import LLMClient
 from jarvis.merging import fetch_aicredits_balance
 from jarvis.models import QueryFact, normalize_relation
 from jarvis.query import BFSQueryConfig, BFSQueryEngine
-from jarvis.semantic import LocalSentenceEmbedder
+from jarvis.semantic import LocalSentenceEmbedder, TextEmbedder
 from jarvis.storage import SQLiteStorage
 from scripts.stage3_benchmark import (
     CORPUS_DIR,
@@ -35,8 +37,16 @@ from scripts.stage3_benchmark import (
     LocalHFTokenCounter,
     RetrievalOutput,
     TokenCounter,
+    _atomic_write_json,
+    _load_spend_ledger,
+    _read_json,
+    _sync_cumulative_spend,
     compute_retrieval_hit_summary,
+    exact_mcnemar_test,
+    generate_split_report,
     load_frozen_questions,
+    run_answering,
+    run_blind_grading,
     sha256_file,
 )
 
@@ -44,6 +54,15 @@ DEFAULT_SOURCE_DB = DATA_DIR / "corpus_stage1_reasoning.db"
 DEFAULT_WORK_DB = DATA_DIR / "v1_1_work_d.db"
 DEFAULT_EMB_CACHE_DIR = DATA_DIR / "v1_1_cache"
 DEFAULT_REPORT_PATH = RESULTS_DIR / "v1_1_phase1_dev_report.json"
+
+BASELINE_SYSTEM_NAME = "v1_0_hub_balanced_baseline"
+ALL_THREE_SYSTEM_NAME = "seeds_plus_ranking_plus_sources"
+DEFAULT_LLM_ANSWERS_CACHE = DATA_DIR / "v1_1_phase1_answers_cache.json"
+DEFAULT_LLM_GRADES_CACHE = DATA_DIR / "v1_1_phase1_grades_cache.json"
+DEFAULT_LLM_SPEND_LEDGER = DATA_DIR / "v1_1_phase1_spend_ledger.json"
+DEFAULT_LLM_REPORT_PATH = RESULTS_DIR / "v1_1_phase1_dev_llm_report.json"
+DEFAULT_V1_0_DEV_REPORT_PATH = RESULTS_DIR / "stage3_dev_report.json"
+DEFAULT_V1_1_SPEND_CAP_INR = 30.0
 
 MIN_IMPROVEMENT_QUESTIONS = 2
 
@@ -171,6 +190,75 @@ def pack_query_facts_within_budget(
     raise ValueError(f"Unknown source_format: {source_format!r}")
 
 
+class _Phase1BFSRetriever:
+    """Adapter exposing Phase 1 BFSQueryEngine settings as a stateless Stage 3 retriever."""
+
+    def __init__(
+        self,
+        system: str,
+        engine: BFSQueryEngine,
+        token_counter: TokenCounter,
+        *,
+        max_context_tokens: int = 850,
+        use_semantic_seeds: bool = False,
+        semantic_fact_ranking: bool = False,
+        include_source_sentences: bool = False,
+        semantic_seed_weight: float = 0.50,
+        distance_penalty: float = 0.04,
+        source_format: str = "inline_dedup",
+    ) -> None:
+        self.system = system
+        self.engine = engine
+        self.token_counter = token_counter
+        self.max_context_tokens = max_context_tokens
+        self.use_semantic_seeds = use_semantic_seeds
+        self.semantic_fact_ranking = semantic_fact_ranking
+        self.include_source_sentences = include_source_sentences
+        self.semantic_seed_weight = semantic_seed_weight
+        self.distance_penalty = distance_penalty
+        self.source_format = source_format
+
+    def retrieve(self, question: str) -> RetrievalOutput:
+        res = self.engine.query(
+            question,
+            reinforce=False,
+            use_reasoning=True,
+            bfs_mode="hub_balanced",
+            use_semantic_seeds=self.use_semantic_seeds,
+            semantic_fact_ranking=self.semantic_fact_ranking,
+            include_source_sentences=self.include_source_sentences,
+            semantic_seed_weight=self.semantic_seed_weight,
+            distance_penalty=self.distance_penalty,
+        )
+        ctx, ctok = pack_query_facts_within_budget(
+            res.facts,
+            self.token_counter,
+            max_context_tokens=self.max_context_tokens,
+            include_source_sentences=self.include_source_sentences,
+            source_format=self.source_format,
+        )
+        stored_count = sum(1 for f in res.facts if f.status == "stored")
+        derived_count = sum(1 for f in res.facts if f.status == "derived")
+        return RetrievalOutput(
+            system=self.system,
+            context=ctx,
+            context_tokens=ctok,
+            metadata={
+                "bfs_mode": "hub_balanced",
+                "use_semantic_seeds": self.use_semantic_seeds,
+                "semantic_fact_ranking": self.semantic_fact_ranking,
+                "include_source_sentences": self.include_source_sentences,
+                "semantic_seed_weight": self.semantic_seed_weight if self.use_semantic_seeds else None,
+                "distance_penalty": self.distance_penalty if self.semantic_fact_ranking else None,
+                "source_format": self.source_format if self.include_source_sentences else None,
+                "seed_nodes": list(res.seed_nodes),
+                "total_stored": stored_count,
+                "total_derived": derived_count,
+                "reasoning_used": bool(res.reasoning_used),
+            },
+        )
+
+
 def _evaluate_setting(
     engine: BFSQueryEngine,
     dev_questions: Sequence[Any],
@@ -186,36 +274,25 @@ def _evaluate_setting(
     distance_penalty: float = 0.04,
     source_format: str = "inline_dedup",
 ) -> dict[str, Any]:
+    retriever = _Phase1BFSRetriever(
+        label,
+        engine,
+        token_counter,
+        max_context_tokens=max_context_tokens,
+        use_semantic_seeds=use_semantic_seeds,
+        semantic_fact_ranking=semantic_fact_ranking,
+        include_source_sentences=include_source_sentences,
+        semantic_seed_weight=semantic_seed_weight,
+        distance_penalty=distance_penalty,
+        source_format=source_format,
+    )
     outs: list[RetrievalOutput] = []
     latencies: list[float] = []
     for q in dev_questions:
         t0 = time.perf_counter()
-        res = engine.query(
-            q.question,
-            reinforce=False,
-            use_reasoning=True,
-            bfs_mode="hub_balanced",
-            use_semantic_seeds=use_semantic_seeds,
-            semantic_fact_ranking=semantic_fact_ranking,
-            include_source_sentences=include_source_sentences,
-            semantic_seed_weight=semantic_seed_weight,
-            distance_penalty=distance_penalty,
-        )
-        ctx, ctok = pack_query_facts_within_budget(
-            res.facts,
-            token_counter,
-            max_context_tokens=max_context_tokens,
-            include_source_sentences=include_source_sentences,
-            source_format=source_format,
-        )
+        ret = retriever.retrieve(q.question)
         latencies.append(time.perf_counter() - t0)
-        outs.append(
-            RetrievalOutput(
-                system=label,
-                context=ctx,
-                context_tokens=ctok,
-            )
-        )
+        outs.append(ret)
 
     summary = compute_retrieval_hit_summary(dev_questions, outs)
     return {
@@ -587,7 +664,381 @@ def run_phase1_dev_study(
     return report
 
 
-def main() -> int:
+def summarize_question_changes(
+    questions: Sequence[Any],
+    answers_cache: dict[str, dict[str, Any]],
+    grades_cache: dict[str, dict[str, Any]],
+    *,
+    baseline_system: str = BASELINE_SYSTEM_NAME,
+    candidate_system: str = ALL_THREE_SYSTEM_NAME,
+    split: str = "dev",
+) -> dict[str, Any]:
+    """Compare per-question graded outcomes and identify all questions that changed."""
+    common_qs = [
+        q
+        for q in questions
+        if f"{split}:{baseline_system}:{q.id}" in grades_cache
+        and f"{split}:{candidate_system}:{q.id}" in grades_cache
+    ]
+    base_outcomes = [bool(grades_cache[f"{split}:{baseline_system}:{q.id}"]["correct"]) for q in common_qs]
+    cand_outcomes = [bool(grades_cache[f"{split}:{candidate_system}:{q.id}"]["correct"]) for q in common_qs]
+
+    by_type: dict[str, Any] = {}
+    for qtype in ("single_fact", "multi_hop", "unanswerable"):
+        idxs = [i for i, q in enumerate(common_qs) if q.question_type == qtype]
+        if idxs:
+            by_type[qtype] = exact_mcnemar_test(
+                [base_outcomes[i] for i in idxs],
+                [cand_outcomes[i] for i in idxs],
+            )
+    paired_mcnemar = {
+        **exact_mcnemar_test(base_outcomes, cand_outcomes),
+        "by_type": by_type,
+    }
+
+    improved: list[dict[str, Any]] = []
+    regressed: list[dict[str, Any]] = []
+    for q, base_ok, cand_ok in zip(common_qs, base_outcomes, cand_outcomes):
+        if base_ok == cand_ok:
+            continue
+        base_key = f"{split}:{baseline_system}:{q.id}"
+        cand_key = f"{split}:{candidate_system}:{q.id}"
+        base_a = answers_cache.get(base_key, {})
+        cand_a = answers_cache.get(cand_key, {})
+        base_g = grades_cache[base_key]
+        cand_g = grades_cache[cand_key]
+        entry = {
+            "qid": q.id,
+            "question_type": q.question_type,
+            "article": q.article,
+            "article_2": q.article_2,
+            "question": q.question,
+            "reference_answer": q.answer,
+            "direction": "improved" if cand_ok else "regressed",
+            "baseline": {
+                "correct": base_ok,
+                "label": base_g.get("label"),
+                "answer": base_a.get("answer"),
+                "reason": base_g.get("reason", ""),
+                "retrieval_hit": base_a.get("retrieval_hit", {}).get("answer_hit"),
+                "two_hop_hit": base_a.get("retrieval_hit", {}).get("two_hop_hit"),
+                "context_tokens": base_a.get("context_tokens"),
+            },
+            "all_three_combined": {
+                "correct": cand_ok,
+                "label": cand_g.get("label"),
+                "answer": cand_a.get("answer"),
+                "reason": cand_g.get("reason", ""),
+                "retrieval_hit": cand_a.get("retrieval_hit", {}).get("answer_hit"),
+                "two_hop_hit": cand_a.get("retrieval_hit", {}).get("two_hop_hit"),
+                "context_tokens": cand_a.get("context_tokens"),
+            },
+        }
+        if cand_ok:
+            improved.append(entry)
+        else:
+            regressed.append(entry)
+
+    return {
+        "paired_baseline_vs_all_three": paired_mcnemar,
+        "question_changes": {
+            "n_paired": len(common_qs),
+            "changed_count": len(improved) + len(regressed),
+            "improved_count": len(improved),
+            "regressed_count": len(regressed),
+            "both_correct_count": paired_mcnemar["both_correct"],
+            "both_wrong_count": paired_mcnemar["both_wrong"],
+            "improved": improved,
+            "regressed": regressed,
+        },
+    }
+
+
+def _load_v1_0_dev_reference(report_path: Path) -> dict[str, Any]:
+    if not report_path.exists():
+        return {}
+    raw = json.loads(report_path.read_text(encoding="utf-8"))
+    systems = raw.get("systems", {})
+    out: dict[str, Any] = {}
+    for key in ("a_vector_search", "d_jarvis_merges_reasoning", "e_hybrid_vector_jarvis"):
+        if key in systems:
+            s = systems[key]
+            out[key] = {
+                "overall_correct": s.get("overall_correct"),
+                "graded_count": s.get("graded_count"),
+                "overall_accuracy": s.get("overall_accuracy"),
+                "overall_wilson_95_ci": s.get("overall_wilson_95_ci"),
+                "accuracy_by_type": s.get("accuracy_by_type"),
+                "retrieval_answer_hits": s.get("retrieval_answer_hits"),
+                "retrieval_answer_hit_rate": s.get("retrieval_answer_hit_rate"),
+                "retrieval_two_hop_hit_rate": s.get("retrieval_two_hop_hit_rate"),
+                "mean_context_tokens": s.get("mean_context_tokens"),
+            }
+    return out
+
+
+def run_phase1_dev_llm_eval(
+    *,
+    source_db: Path = DEFAULT_SOURCE_DB,
+    work_db: Path = DEFAULT_WORK_DB,
+    frozen_csv: Path = DEFAULT_FROZEN_CSV,
+    tuning_ref_path: Path = DEFAULT_TUNING_REPORT_PATH,
+    v1_0_dev_report_path: Path = DEFAULT_V1_0_DEV_REPORT_PATH,
+    corpus_dir: Path = CORPUS_DIR,
+    emb_cache_dir: Path = DEFAULT_EMB_CACHE_DIR,
+    answers_cache_path: Path = DEFAULT_LLM_ANSWERS_CACHE,
+    grades_cache_path: Path = DEFAULT_LLM_GRADES_CACHE,
+    ledger_path: Path = DEFAULT_LLM_SPEND_LEDGER,
+    report_path: Path = DEFAULT_LLM_REPORT_PATH,
+    max_spend_inr: float = DEFAULT_V1_1_SPEND_CAP_INR,
+    batch_size: int = 15,
+    max_context_tokens: int = 850,
+    semantic_model: str = "sentence-transformers/all-MiniLM-L6-v2",
+    semantic_seed_weight: float = 0.50,
+    distance_penalty: float = 0.0,
+    source_format: str = "inline_dedup",
+    client_factory: Callable[[], LLMClient] | None = None,
+    balance_fetcher: Callable[..., dict[str, Any]] = fetch_aicredits_balance,
+    token_counter: TokenCounter | None = None,
+    embedder: TextEmbedder | None = None,
+) -> dict[str, Any]:
+    """Run Option 1: dev answers + blind G2 grading for baseline vs all_three_combined only."""
+    if not source_db.exists():
+        raise FileNotFoundError(f"Source DB not found: {source_db}")
+    src_hash_before = sha256_file(source_db)
+    work_db.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source_db, work_db)
+    if sha256_file(source_db) != src_hash_before:
+        raise RuntimeError("Source DB hash changed during copy")
+
+    graph = SQLiteStorage(work_db).load()
+    tok_counter = token_counter or LocalHFTokenCounter("sentence-transformers/all-mpnet-base-v2")
+    sem_embedder = embedder or LocalSentenceEmbedder(semantic_model)
+
+    base_bfs_kwargs = dict(
+        max_depth=3,
+        max_nodes=30,
+        max_edges=60,
+        max_seeds=8,
+        min_edge_weight=0.1,
+        min_activation=0.03,
+        hop_decay=0.6,
+        include_incoming=True,
+        reinforce_on_query=False,
+        use_reasoning=True,
+        corpus_dir=str(corpus_dir),
+        embedding_cache_dir=str(emb_cache_dir),
+    )
+
+    baseline_engine = BFSQueryEngine(graph, BFSQueryConfig(**base_bfs_kwargs, bfs_mode="hub_balanced"))
+    combined_engine = BFSQueryEngine(
+        graph,
+        BFSQueryConfig(
+            **base_bfs_kwargs,
+            bfs_mode="hub_balanced",
+            use_semantic_seeds=True,
+            semantic_fact_ranking=True,
+            include_source_sentences=True,
+            semantic_model=semantic_model,
+            semantic_seed_weight=semantic_seed_weight,
+            distance_penalty=distance_penalty,
+        ),
+        embedder=sem_embedder,
+    )
+
+    systems = (BASELINE_SYSTEM_NAME, ALL_THREE_SYSTEM_NAME)
+    retrievers = {
+        BASELINE_SYSTEM_NAME: _Phase1BFSRetriever(
+            BASELINE_SYSTEM_NAME,
+            baseline_engine,
+            tok_counter,
+            max_context_tokens=max_context_tokens,
+            use_semantic_seeds=False,
+            semantic_fact_ranking=False,
+            include_source_sentences=False,
+        ),
+        ALL_THREE_SYSTEM_NAME: _Phase1BFSRetriever(
+            ALL_THREE_SYSTEM_NAME,
+            combined_engine,
+            tok_counter,
+            max_context_tokens=max_context_tokens,
+            use_semantic_seeds=True,
+            semantic_fact_ranking=True,
+            include_source_sentences=True,
+            semantic_seed_weight=semantic_seed_weight,
+            distance_penalty=distance_penalty,
+            source_format=source_format,
+        ),
+    }
+
+    ans_summary = run_answering(
+        split="dev",
+        frozen_csv=frozen_csv,
+        tuning_report_path=tuning_ref_path,
+        answers_cache_path=answers_cache_path,
+        ledger_path=ledger_path,
+        max_spend_inr=max_spend_inr,
+        systems=systems,
+        client_factory=client_factory,
+        balance_fetcher=balance_fetcher,
+        retrievers_override=retrievers,
+        token_counter=tok_counter,
+    )
+
+    grd_summary = run_blind_grading(
+        split="dev",
+        frozen_csv=frozen_csv,
+        answers_cache_path=answers_cache_path,
+        grades_cache_path=grades_cache_path,
+        ledger_path=ledger_path,
+        batch_size=batch_size,
+        max_spend_inr=max_spend_inr,
+        systems=systems,
+        seed=42,
+        client_factory=client_factory,
+        balance_fetcher=balance_fetcher,
+    )
+
+    split_report = generate_split_report(
+        split="dev",
+        frozen_csv=frozen_csv,
+        answers_cache_path=answers_cache_path,
+        grades_cache_path=grades_cache_path,
+        systems=systems,
+    )
+
+    questions = load_frozen_questions(frozen_csv, split="dev")
+    answers_cache = _read_json(answers_cache_path, {})
+    grades_cache = _read_json(grades_cache_path, {})
+    change_info = summarize_question_changes(
+        questions,
+        answers_cache,
+        grades_cache,
+        baseline_system=BASELINE_SYSTEM_NAME,
+        candidate_system=ALL_THREE_SYSTEM_NAME,
+        split="dev",
+    )
+
+    final_bal = balance_fetcher(include_credits=True)
+    ledger = _load_spend_ledger(ledger_path)
+    settled_spend = _sync_cumulative_spend(ledger, final_bal)
+    _atomic_write_json(ledger_path, ledger)
+
+    events = ledger.get("events", [])
+    ans_events = [e for e in events if e.get("kind") == "answer"]
+    grd_events = [e for e in events if e.get("kind") == "grade"]
+
+    if sha256_file(source_db) != src_hash_before:
+        raise RuntimeError("Source DB hash changed during Phase 1 dev LLM eval")
+
+    report = {
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "phase": "v1.1 Phase 1 — Dev Answers & Blind G2 Grading (Option 1: baseline vs all_three_combined)",
+        "split": "dev",
+        "dev_question_count": len(questions),
+        "max_context_tokens": max_context_tokens,
+        "frozen_all_three_settings": {
+            "bfs_mode": "hub_balanced",
+            "use_semantic_seeds": True,
+            "semantic_fact_ranking": True,
+            "include_source_sentences": True,
+            "semantic_model": semantic_model,
+            "semantic_seed_weight": semantic_seed_weight,
+            "distance_penalty": distance_penalty,
+            "source_format": source_format,
+        },
+        "source_db_sha256": src_hash_before,
+        "v1_0_dev_reference": _load_v1_0_dev_reference(v1_0_dev_report_path),
+        "systems": split_report["systems"],
+        **change_info,
+        "execution": {
+            "answer_calls_made_this_run": ans_summary["calls_made_this_run"],
+            "answer_split_cached": ans_summary["split_cached_count"],
+            "answer_split_needed": ans_summary["split_total_needed"],
+            "answer_stopped_reason": ans_summary["stopped_reason"],
+            "grading_batches_run_this_run": grd_summary["batches_run"],
+            "grading_items_graded_this_run": grd_summary["items_graded"],
+            "grading_stopped_reason": grd_summary["stopped_reason"],
+        },
+        "spend_summary": {
+            "spend_cap_inr": max_spend_inr,
+            "initial_key_usage_inr": ledger.get("initial_key_usage_inr"),
+            "final_key_usage_inr": ledger.get("last_known_key_usage_inr"),
+            "settled_v1_1_spend_inr": round(settled_spend, 6),
+            "remaining_v1_1_cap_inr": round(max(0.0, max_spend_inr - settled_spend), 6),
+            "answer_calls_logged": len(ans_events),
+            "answer_event_delta_sum_inr": round(sum(float(e.get("cost_delta_inr", 0.0)) for e in ans_events), 6),
+            "grading_batches_logged": len(grd_events),
+            "grading_event_delta_sum_inr": round(sum(float(e.get("cost_delta_inr", 0.0)) for e in grd_events), 6),
+            "end_balance": final_bal,
+        },
+    }
+
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    _atomic_write_json(report_path, report)
+    return report
+
+
+def _print_llm_eval_summary(rep: dict[str, Any]) -> None:
+    print("\n=== v1.1 PHASE 1 DEV LLM ACCURACY (BLIND G2, dev=30) ===")
+    for sys_name in (BASELINE_SYSTEM_NAME, ALL_THREE_SYSTEM_NAME):
+        s = rep["systems"][sys_name]
+        by_t = s["accuracy_by_type"]
+        sf = by_t["single_fact"]
+        mh = by_t["multi_hop"]
+        un = by_t["unanswerable"]
+        print(
+            f"{sys_name:32s} | all={s['overall_correct']:2d}/{s['graded_count']} ({s['overall_accuracy']:.2%}) | "
+            f"sf={sf['correct']:2d}/{sf['total']} | mh={mh['correct']:2d}/{mh['total']} | "
+            f"un={un['correct']:2d}/{un['total']} | hit={s['retrieval_answer_hits']} | "
+            f"ctx={s['mean_context_tokens']:.1f} tok"
+        )
+    ch = rep["question_changes"]
+    mc = rep["paired_baseline_vs_all_three"]
+    print(
+        f"\nPAIRED: both_correct={ch['both_correct_count']}, improved={ch['improved_count']}, "
+        f"regressed={ch['regressed_count']}, both_wrong={ch['both_wrong_count']}, "
+        f"delta={mc['delta_accuracy']:+.4f}, exact_mcnemar_p={mc['exact_p_value']}"
+    )
+    for item in ch["improved"]:
+        print(
+            f"  [IMPROVED] {item['qid']} ({item['question_type']}): "
+            f"base='{item['baseline']['answer']}' ({item['baseline']['label']}) -> "
+            f"comb='{item['all_three_combined']['answer']}'"
+        )
+    for item in ch["regressed"]:
+        print(
+            f"  [REGRESSED] {item['qid']} ({item['question_type']}): "
+            f"base='{item['baseline']['answer']}' -> "
+            f"comb='{item['all_three_combined']['answer']}' ({item['all_three_combined']['label']})"
+        )
+    sp = rep["spend_summary"]
+    print(
+        f"\nSPEND: settled=INR {sp['settled_v1_1_spend_inr']:.4f} / cap INR {sp['spend_cap_inr']:.2f} "
+        f"(key usage {sp['initial_key_usage_inr']} -> {sp['final_key_usage_inr']}, "
+        f"credits left INR {sp['end_balance'].get('credits_inr')})"
+    )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="JARVIS v1.1 Phase 1 dev scripts.")
+    parser.add_argument(
+        "--llm-eval",
+        action="store_true",
+        help="Run Option 1: dev answers and blind G2 grading for baseline vs all_three_combined.",
+    )
+    parser.add_argument("--max-spend-inr", type=float, default=DEFAULT_V1_1_SPEND_CAP_INR)
+    parser.add_argument("--batch-size", type=int, default=15)
+    args = parser.parse_args(list(argv) if argv is not None else None)
+
+    if args.llm_eval:
+        rep = run_phase1_dev_llm_eval(
+            max_spend_inr=args.max_spend_inr,
+            batch_size=args.batch_size,
+        )
+        _print_llm_eval_summary(rep)
+        return 0
+
     rep = run_phase1_dev_study()
     print("SETTINGS_TRIED:", rep["settings_tried"])
     print("\n=== DEV COMPARISON (answerable=25, budget=850 tok) ===")
