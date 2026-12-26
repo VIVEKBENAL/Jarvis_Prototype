@@ -673,28 +673,13 @@ class ReasoningEngine:
         return node.label if node is not None else node_id
 
     def _get_chunk_sentences(self, corpus_dir: str | Path) -> dict[str, list[str]]:
-        from ..merging import chunk_text_paragraphs, split_sentences
+        from ..sources import load_corpus_chunk_sentences
 
         resolved = str(Path(corpus_dir).resolve())
         cached = self._chunk_sentence_cache.get(resolved)
         if cached is not None:
             return cached
-
-        cdir = Path(corpus_dir)
-        chunk_sents: dict[str, list[str]] = {}
-        if cdir.exists():
-            files = sorted(
-                p for p in cdir.glob("*.txt") if p.name.upper() != "SOURCES.TXT"
-            )
-            for file_path in files:
-                raw_chunks = chunk_text_paragraphs(
-                    file_path.read_text(encoding="utf-8"),
-                    max_chars=5000,
-                    max_paragraphs=8,
-                )
-                for idx, chunk_text in enumerate(raw_chunks):
-                    cid = f"{file_path.name}::chunk_{idx}"
-                    chunk_sents[cid] = split_sentences(chunk_text)
+        chunk_sents = load_corpus_chunk_sentences(corpus_dir)
         self._chunk_sentence_cache[resolved] = chunk_sents
         return chunk_sents
 
@@ -703,42 +688,9 @@ class ReasoningEngine:
         edge: KnowledgeEdge,
         chunk_sents: dict[str, list[str]] | None,
     ) -> list[str]:
-        if not edge.source_texts:
-            return []
-        if not chunk_sents:
-            return list(edge.source_texts)
+        from ..sources import resolve_edge_sources
 
-        src_node = self.graph.nodes.get(edge.source)
-        obj_node = self.graph.nodes.get(edge.target)
-        s_terms = (
-            {edge.source} | {a.lower() for a in src_node.aliases}
-            if src_node is not None
-            else {edge.source}
-        )
-        o_terms = (
-            {edge.target} | {a.lower() for a in obj_node.aliases}
-            if obj_node is not None
-            else {edge.target}
-        )
-
-        resolved: list[str] = []
-        for entry in edge.source_texts:
-            sents = chunk_sents.get(entry)
-            if not sents:
-                resolved.append(entry)
-                continue
-            best_sent = sents[0]
-            best_score = -1
-            for sent in sents:
-                low = sent.lower()
-                hit_s = any(t and t in low for t in s_terms)
-                hit_o = any(t and t in low for t in o_terms)
-                score = (2 if hit_s else 0) + (2 if hit_o else 0) + (1 if len(sent) >= 25 else 0)
-                if score > best_score:
-                    best_score = score
-                    best_sent = sent
-            resolved.append(f"{entry} | {best_sent}")
-        return resolved
+        return resolve_edge_sources(self.graph, edge, chunk_sents, with_chunk_prefix=True)
 
     def explain(
         self,

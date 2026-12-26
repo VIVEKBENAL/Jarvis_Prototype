@@ -415,6 +415,9 @@ class Jarvis:
         reinforce: bool | None = None,
         use_reasoning: bool | None = None,
         bfs_mode: str | None = None,
+        use_semantic_seeds: bool | None = None,
+        semantic_fact_ranking: bool | None = None,
+        include_source_sentences: bool | None = None,
     ) -> QueryResult:
         """Activate and traverse the sparse subgraph relevant to question."""
         do_reasoning = (
@@ -432,6 +435,9 @@ class Jarvis:
             reinforce=reinforce,
             use_reasoning=use_reasoning,
             bfs_mode=bfs_mode,
+            use_semantic_seeds=use_semantic_seeds,
+            semantic_fact_ranking=semantic_fact_ranking,
+            include_source_sentences=include_source_sentences,
         )
         self._maybe_flush()
         return res
@@ -444,6 +450,9 @@ class Jarvis:
         max_edges: int | None = None,
         use_reasoning: bool | None = None,
         bfs_mode: str | None = None,
+        use_semantic_seeds: bool | None = None,
+        semantic_fact_ranking: bool | None = None,
+        include_source_sentences: bool | None = None,
     ) -> AnswerResult:
         """Retrieve sparse subgraph context and synthesize an answer via LLM or fallback."""
         result = self.query(
@@ -453,6 +462,9 @@ class Jarvis:
             max_edges=max_edges,
             use_reasoning=use_reasoning,
             bfs_mode=bfs_mode,
+            use_semantic_seeds=use_semantic_seeds,
+            semantic_fact_ranking=semantic_fact_ranking,
+            include_source_sentences=include_source_sentences,
         )
 
         if self.llm_client is not None and result.context:

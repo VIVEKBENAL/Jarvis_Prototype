@@ -21,15 +21,13 @@ os.environ.setdefault("HF_DEACTIVATE_ASYNC_LOAD", "1")
 from .graph import KnowledgeGraph
 from .llm import CallableLLMClient, LLMClient, OpenAICompatibleClient, load_dotenv
 from .models import MergeProposal, MergeRecord, normalize_concept
+from .sources import chunk_text_paragraphs, split_sentences
 
 _SIMLEX_URL = "https://fh295.github.io/SimLex-999.zip"
 _WHITESPACE_RE = re.compile(r"\s+")
 _SURFACE_STRIP_RE = re.compile(r"[^a-z0-9]+")
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _CODE_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
-_SENTENCE_BREAK_RE = re.compile(
-    r"(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bvs)(?<!\bal)(?<!\bfig)(?<!\beq)(?<!\bU\.S)(?<!\b[A-Z])(?<!\d)[.!?]+(?:\s+|$)"
-)
 _SENTENCE_STOPWORDS = frozenset(
     {
         "a",
@@ -753,53 +751,6 @@ def select_two_stage_thresholds(
 
     assert best_tuple is not None
     return best_tuple
-
-
-def split_sentences(text: str) -> list[str]:
-    """Split chunk or paragraph text into readable sentences without tearing common abbreviations."""
-    sentences: list[str] = []
-    for para in re.split(r"\n+", text):
-        cleaned_para = para.strip()
-        if not cleaned_para:
-            continue
-        start = 0
-        for match in _SENTENCE_BREAK_RE.finditer(cleaned_para):
-            end = match.end()
-            piece = cleaned_para[start:end].strip()
-            if piece:
-                sentences.append(piece)
-            start = end
-        tail = cleaned_para[start:].strip()
-        if tail:
-            sentences.append(tail)
-    return sentences
-
-
-def chunk_text_paragraphs(
-    text: str,
-    *,
-    max_chars: int = 5000,
-    max_paragraphs: int = 8,
-) -> list[str]:
-    """Group consecutive non-empty paragraphs into chunks bounded by chars and paragraph count."""
-    paragraphs = [p.strip() for p in re.split(r"\n+", text) if p.strip()]
-    chunks: list[str] = []
-    current: list[str] = []
-    current_len = 0
-
-    for para in paragraphs:
-        added_len = len(para) + (2 if current else 0)
-        if current and (len(current) >= max_paragraphs or current_len + added_len > max_chars):
-            chunks.append("\n\n".join(current))
-            current = [para]
-            current_len = len(para)
-        else:
-            current.append(para)
-            current_len += added_len
-
-    if current:
-        chunks.append("\n\n".join(current))
-    return chunks
 
 
 def build_node_source_sentence_lookup(

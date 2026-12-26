@@ -63,7 +63,7 @@ _STOPWORDS: frozenset[str] = frozenset(
 )
 _TOKEN_RE = re.compile(r"[a-z0-9_]+")
 _HUB_TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9+#\-/.]*")
-VALID_BFS_MODES: frozenset[str] = frozenset({"stock_bfs", "hub_balanced"})
+VALID_BFS_MODES: frozenset[str] = frozenset({"stock_bfs", "hub_balanced", "semantic"})
 
 _HUB_SEED_STOPWORDS: frozenset[str] = frozenset(
     {
@@ -191,22 +191,44 @@ class BFSQueryConfig:
     reinforce_on_query: bool = True
     use_reasoning: bool = True
     bfs_mode: str = "stock_bfs"
+    use_semantic_seeds: bool | None = None
+    semantic_fact_ranking: bool | None = None
+    include_source_sentences: bool | None = None
+    semantic_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    semantic_seed_weight: float = 0.50
+    semantic_min_seed_sim: float = 0.35
+    distance_penalty: float = 0.04
+    corpus_dir: str | None = None
+    embedding_cache_dir: str | None = None
 
     def __post_init__(self) -> None:
         if self.bfs_mode not in VALID_BFS_MODES:
             raise ValueError(
                 f"Invalid bfs_mode {self.bfs_mode!r}; expected one of {sorted(VALID_BFS_MODES)}"
             )
+        default_sem = self.bfs_mode == "semantic"
+        if self.use_semantic_seeds is None:
+            self.use_semantic_seeds = default_sem
+        if self.semantic_fact_ranking is None:
+            self.semantic_fact_ranking = default_sem
+        if self.include_source_sentences is None:
+            self.include_source_sentences = default_sem
 
 
 class BFSQueryEngine:
     """Activates seed concepts from a query and runs bounded weighted BFS."""
 
     def __init__(
-        self, graph: KnowledgeGraph, config: BFSQueryConfig | None = None
+        self,
+        graph: KnowledgeGraph,
+        config: BFSQueryConfig | None = None,
+        *,
+        embedder: object | None = None,
     ) -> None:
         self.graph = graph
         self.config = config or BFSQueryConfig()
+        self._embedder = embedder
+        self._semantic_indexes: dict[tuple[str, str | None, int, int], object] = {}
         self._balanced_adj_cache: dict[
             tuple[bool, int, float, bool, int, int],
             tuple[dict[str, int], dict[str, list[tuple[str, QueryFact, float]]]],
@@ -252,6 +274,30 @@ class BFSQueryEngine:
         ranked = sorted(scored.items(), key=lambda item: (-item[1], item[0]))
         return ranked[: self.config.max_seeds]
 
+    def _get_semantic_index(self):
+        from .semantic import LocalSentenceEmbedder, SemanticGraphIndex
+
+        emb = self._embedder
+        if emb is None:
+            emb = LocalSentenceEmbedder(self.config.semantic_model)
+            self._embedder = emb
+        model_id = getattr(emb, "model_name", self.config.semantic_model)
+        key = (
+            model_id,
+            self.config.embedding_cache_dir,
+            len(self.graph.edges),
+            len(self.graph.derived_facts),
+        )
+        cached = self._semantic_indexes.get(key)
+        if cached is None:
+            cached = SemanticGraphIndex(
+                self.graph,
+                emb,
+                cache_dir=self.config.embedding_cache_dir,
+            )
+            self._semantic_indexes[key] = cached
+        return cached
+
     def query(
         self,
         query_text: str,
@@ -261,6 +307,12 @@ class BFSQueryEngine:
         reinforce: bool | None = None,
         use_reasoning: bool | None = None,
         bfs_mode: str | None = None,
+        use_semantic_seeds: bool | None = None,
+        semantic_fact_ranking: bool | None = None,
+        include_source_sentences: bool | None = None,
+        semantic_seed_weight: float | None = None,
+        semantic_min_seed_sim: float | None = None,
+        distance_penalty: float | None = None,
     ) -> QueryResult:
         """Activate seeds and traverse a sparse weighted subgraph via BFS."""
         mode = self.config.bfs_mode if bfs_mode is None else bfs_mode
@@ -282,7 +334,26 @@ class BFSQueryEngine:
             and cfg_reasoning_enabled
         )
 
-        if mode == "hub_balanced":
+        # If caller switched bfs_mode="semantic" dynamically at query time without
+        # configuring individual switches, default any unspecified switches ON.
+        mode_default = mode == "semantic" if bfs_mode is not None else None
+        do_sem_seeds = (
+            (bool(self.config.use_semantic_seeds) if mode_default is None else mode_default)
+            if use_semantic_seeds is None
+            else bool(use_semantic_seeds)
+        )
+        do_sem_ranking = (
+            (bool(self.config.semantic_fact_ranking) if mode_default is None else mode_default)
+            if semantic_fact_ranking is None
+            else bool(semantic_fact_ranking)
+        )
+        do_source_sents = (
+            (bool(self.config.include_source_sentences) if mode_default is None else mode_default)
+            if include_source_sentences is None
+            else bool(include_source_sentences)
+        )
+
+        if mode in {"hub_balanced", "semantic"} or do_sem_seeds or do_sem_ranking or do_source_sents:
             return self._query_hub_balanced(
                 query_text,
                 depth_limit=depth_limit,
@@ -290,6 +361,12 @@ class BFSQueryEngine:
                 edge_limit=edge_limit,
                 do_reinforce=do_reinforce,
                 do_reasoning=do_reasoning,
+                do_sem_seeds=do_sem_seeds,
+                do_sem_ranking=do_sem_ranking,
+                do_source_sents=do_source_sents,
+                seed_weight=self.config.semantic_seed_weight if semantic_seed_weight is None else semantic_seed_weight,
+                min_seed_sim=self.config.semantic_min_seed_sim if semantic_min_seed_sim is None else semantic_min_seed_sim,
+                dist_penalty=self.config.distance_penalty if distance_penalty is None else distance_penalty,
             )
 
         seeds = self.find_seed_nodes(query_text)
@@ -544,6 +621,12 @@ class BFSQueryEngine:
         edge_limit: int,
         do_reinforce: bool,
         do_reasoning: bool,
+        do_sem_seeds: bool = False,
+        do_sem_ranking: bool = False,
+        do_source_sents: bool = False,
+        seed_weight: float = 0.50,
+        min_seed_sim: float = 0.35,
+        dist_penalty: float = 0.04,
     ) -> QueryResult:
         degrees, adj = self._build_balanced_index(
             include_derived=do_reasoning,
@@ -557,7 +640,7 @@ class BFSQueryEngine:
         for tok in q_norm.split():
             q_tokens |= _stem_variants(tok)
 
-        seed_scores: list[tuple[float, str]] = []
+        lex_map: dict[str, float] = {}
         for nid, node in self.graph.nodes.items():
             if nid not in adj and not self.graph.edges:
                 continue
@@ -593,8 +676,27 @@ class BFSQueryEngine:
 
             if best_form_score > 0.0:
                 deg = degrees.get(nid, 1)
-                weighted = best_form_score / math.log2(2.5 + deg)
-                seed_scores.append((weighted, nid))
+                lex_map[nid] = best_form_score / math.log2(2.5 + deg)
+
+        sem_idx = self._get_semantic_index() if (do_sem_seeds or do_sem_ranking) else None
+        if do_sem_seeds and sem_idx is not None:
+            sem_map = sem_idx.score_nodes(query_text)
+            max_lex = max(lex_map.values(), default=0.0) or 1.0
+            cand_nids = set(lex_map) | {
+                nid
+                for nid, sim in sem_map.items()
+                if sim >= min_seed_sim and (nid in adj or not self.graph.edges)
+            }
+            seed_scores = []
+            w_sem = max(0.0, min(1.0, float(seed_weight)))
+            for nid in cand_nids:
+                lex_norm = lex_map.get(nid, 0.0) / max_lex
+                sem_val = max(0.0, float(sem_map.get(nid, 0.0)))
+                combined = (1.0 - w_sem) * lex_norm + w_sem * sem_val
+                if combined > 0.0:
+                    seed_scores.append((combined, nid))
+        else:
+            seed_scores = [(sc, nid) for nid, sc in lex_map.items()]
 
         seed_scores.sort(key=lambda item: (-item[0], item[1]))
         top_seeds = seed_scores[: self.config.max_seeds]
@@ -617,7 +719,7 @@ class BFSQueryEngine:
         seed_ids = [nid for _, nid in top_seeds]
 
         dq: deque[tuple[str, int]] = deque((nid, 0) for nid in seed_ids)
-        collected: dict[tuple[str, str, str, str], tuple[float, QueryFact]] = {}
+        collected: dict[tuple[str, str, str, str], tuple[float, QueryFact, int]] = {}
         node_budget = max(node_limit * 2, 60)
 
         while dq and len(activated) < node_budget:
@@ -628,6 +730,7 @@ class BFSQueryEngine:
             deg_u = degrees.get(u, 1)
             neighbors = adj.get(u, [])
             hub_damping = 1.0 / math.sqrt(max(1.0, deg_u * 0.25))
+            hop_dist = depth + 1
             for v, qf, strength in neighbors:
                 deg_v = degrees.get(v, 1)
                 next_act = act_u * strength * self.config.hop_decay * hub_damping
@@ -642,8 +745,12 @@ class BFSQueryEngine:
                 if qf.status == "derived":
                     edge_rank *= 0.92
                 prev = collected.get(fact_key)
-                if prev is None or edge_rank > prev[0]:
-                    collected[fact_key] = (edge_rank, qf)
+                if prev is None:
+                    collected[fact_key] = (edge_rank, qf, hop_dist)
+                else:
+                    best_rank = max(prev[0], edge_rank)
+                    best_dist = min(prev[2], hop_dist)
+                    collected[fact_key] = (best_rank, qf, best_dist)
                 if v not in activated:
                     if len(activated) < node_budget:
                         activated[v] = next_act
@@ -651,9 +758,84 @@ class BFSQueryEngine:
                 elif next_act > activated[v]:
                     activated[v] = next_act
 
-        ranked_facts = [
-            qf for _, qf in sorted(collected.values(), key=lambda item: -item[0])[:edge_limit]
-        ]
+        if do_sem_ranking and sem_idx is not None and collected:
+            from .semantic import format_fact_for_embedding
+
+            fact_items = [
+                (
+                    fkey,
+                    format_fact_for_embedding(qf.triple.subject, qf.triple.relation, qf.triple.object),
+                )
+                for fkey, (_, qf, _) in collected.items()
+            ]
+            fact_sims = sem_idx.score_facts(query_text, fact_items)
+            if dist_penalty == 0.0:
+                ranked_items = sorted(
+                    collected.items(),
+                    key=lambda kv: (
+                        -fact_sims.get(kv[0], 0.0),
+                        kv[1][2],
+                        -kv[1][0],
+                    ),
+                )
+            else:
+                ranked_items = sorted(
+                    collected.items(),
+                    key=lambda kv: (
+                        -(fact_sims.get(kv[0], 0.0) - dist_penalty * max(0, kv[1][2] - 1)),
+                        kv[1][2],
+                        -kv[1][0],
+                    ),
+                )
+            ranked_facts = [item[1][1] for item in ranked_items[:edge_limit]]
+        else:
+            ranked_facts = [
+                item[1]
+                for item in sorted(collected.values(), key=lambda item: -item[0])[:edge_limit]
+            ]
+
+        if do_source_sents and ranked_facts:
+            from .sources import load_corpus_chunk_sentences, resolve_fact_source_sentence
+
+            chunk_sents = (
+                load_corpus_chunk_sentences(self.config.corpus_dir)
+                if self.config.corpus_dir is not None
+                else None
+            )
+            enriched: list[QueryFact] = []
+            for qf in ranked_facts:
+                resolved_sent = ""
+                if qf.key is not None:
+                    resolved_sent = resolve_fact_source_sentence(
+                        self.graph,
+                        qf.key,
+                        is_derived=(qf.status == "derived"),
+                        chunk_sents=chunk_sents,
+                    )
+                if not resolved_sent and qf.triple.source_text and "::chunk_" not in qf.triple.source_text:
+                    resolved_sent = qf.triple.source_text
+                t = qf.triple
+                enriched.append(
+                    QueryFact(
+                        triple=Triple(
+                            subject=t.subject,
+                            relation=t.relation,
+                            object=t.object,
+                            confidence=t.confidence,
+                            source_text=resolved_sent,
+                            negated=t.negated,
+                            chunk_id=t.chunk_id,
+                        ),
+                        status=qf.status,
+                        confidence=qf.confidence,
+                        weight=qf.weight,
+                        rule=qf.rule,
+                        depth=qf.depth,
+                        key=qf.key,
+                    )
+                )
+            ranked_facts = enriched
+
         ordered_edges: list[KnowledgeEdge] = []
         matched_derived = []
         for qf in ranked_facts:
@@ -673,7 +855,9 @@ class BFSQueryEngine:
             self._balanced_adj_cache.clear()
 
         triples = [qf.triple for qf in ranked_facts]
-        context = self._format_context(ranked_facts)
+        context = self._format_context(
+            ranked_facts, include_source_sentences=do_source_sents
+        )
         return QueryResult(
             query=query_text,
             seed_nodes=seed_ids,
@@ -700,21 +884,29 @@ class BFSQueryEngine:
         )
 
     @staticmethod
-    def _format_context(facts: list[QueryFact]) -> str:
+    def _format_context(
+        facts: list[QueryFact],
+        *,
+        include_source_sentences: bool = False,
+    ) -> str:
         lines: list[str] = []
+        seen_sentences: set[str] = set()
         for fact in facts:
             t = fact.triple
             prefix = "[NOT] " if t.negated else ""
             rel = normalize_relation(t.relation)
             if fact.status == "stored":
                 w = 0.0 if fact.weight is None else fact.weight
-                lines.append(
-                    f"- {prefix}{t.subject} --[{rel} (w={w:.2f}, stored)]--> {t.object}"
-                )
+                base = f"- {prefix}{t.subject} --[{rel} (w={w:.2f}, stored)]--> {t.object}"
             else:
                 rule = fact.rule or "inferred"
-                lines.append(
+                base = (
                     f"- {prefix}{t.subject} --[{rel} (derived: {rule}, d={fact.depth}, "
                     f"conf={fact.confidence:.2f})]--> {t.object}"
                 )
+            if include_source_sentences and t.source_text and t.source_text not in seen_sentences:
+                seen_sentences.add(t.source_text)
+                lines.append(f"{base} | Source: {t.source_text}")
+            else:
+                lines.append(base)
         return "\n".join(lines)
