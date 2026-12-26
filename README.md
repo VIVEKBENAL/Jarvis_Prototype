@@ -218,6 +218,10 @@ Evaluates six systems under identical prompts allowing `"Unanswerable"`, isolate
 - **Conclusion**: **Graph-only retrieval (`(b)–(d)`, `57.97%–63.77%`) was significantly worse than plain vector search (`(a)`, `76.81%`, exact McNemar `p = 0.002350–0.049042`), driven by missing details on `single_fact` (`71.43%–77.14%` vs `100.00%`, `p <= 0.007812`, yielding `25–29` `false_unanswerable` abstentions and `0` wrong answers). The hybrid `(e)` improvement of `+2.90pp` (`79.71%` vs `76.81%`; `6` hybrid-only wins vs `4` vector-only wins, all on `multi_hop`) was not statistically significant (`p = 0.753906`).**
 - **Hallucination control & spend**: Grounded retrieval eliminated closed-book unanswerable hallucinations (`10/10` across `(a)–(e)` vs `0/10` for `(0)`, `p = 0.001953`). Total settled Stage 3 AICredits spend across all `634` HTTP calls (`594` `dev`+`test` answers and `40` blind grading batches) was **`₹15.08`** (`₹4.73` trial/`dev` + `₹10.35` `test`), well under the `₹45.00` cap.
 
+## Experimental `v1.1` Phase 1 (`v1.1-phase1-semantic`, unmerged)
+
+An unmerged experimental branch (`v1.1-phase1-semantic`) adds toggleable local embedding seeds, similarity + distance fact ranking, and inline deduplicated source sentences within the `850`-token budget. On the `dev` split (`n = 30`, blind `G2` grading on `deepseek/deepseek-v4.1-flash`), semantic retrieval scored **`22/30`** (`73.33%`; `15/15` `single_fact`, `2/10` `multi_hop`, `5/5` `unanswerable`) against **`20/30`** (`66.67%`) for the `hub_balanced` baseline (**`p = 0.69`**, two-sided exact McNemar `p = 0.6875`, not significant) and **`26/30`** (`86.67%`) for plain vector search; **`multi_hop` accuracy was unchanged** (`2/10` vs `2/10`).
+
 ## Release Limitations (`v1.0.0`)
 
 - **Small AI-written and AI-reviewed benchmark, not hand-checked**: The `99` frozen Stage 3 questions (`30` `dev`, `69` `test`) were drafted from the corpus text and reviewed/revised via AI-assisted passes (`Claude`), not hand-checked by the author.
