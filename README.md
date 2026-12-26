@@ -38,13 +38,26 @@ Download WordNet data:
 
 *(Note: On Windows + CUDA, `HF_DEACTIVATE_ASYNC_LOAD=1` is set automatically in `jarvis/merging.py` and the scripts to avoid multithreaded `safetensors` loading crashes.)*
 
-## Running Tests and Phase 2 Scripts
+## Running Tests, Corpus Fetch, and Benchmarks
 
-Run the unit test suite:
+Run the unit test suite (`96` tests):
 
 ```powershell
 .\.venv\Scripts\pytest.exe -v
 ```
+
+Download the Wikipedia source articles (`data/corpus/*.txt`) and build/run Stage 3 end-to-end QA benchmark commands:
+
+```powershell
+.\.venv\Scripts\python.exe fetch_corpus.py
+.\.venv\Scripts\python.exe -m scripts.build_benchmark
+.\.venv\Scripts\python.exe -m scripts.build_benchmark_v2
+.\.venv\Scripts\python.exe -m scripts.stage3_benchmark freeze
+.\.venv\Scripts\python.exe -m scripts.stage3_benchmark tune-dev --budgets 450 650 850
+.\.venv\Scripts\python.exe -m scripts.stage3_benchmark tune-hybrid-dev
+```
+
+*(Note: Running live LLM calls in `ingest_corpus.py`, `stage1_judge_merges.py`, or `stage3_benchmark.py run|grade` requires `.env` API credentials — never commit `.env`, `*.db`, or `data/`.)*
 
 Build the word-disjoint WordNet + SimLex-999 splits and run the `all-MiniLM-L6-v2` baseline:
 
@@ -184,3 +197,37 @@ Symbolic forward chaining (`max_depth=3`, `confidence_decay=0.85`, `0` LLM calls
   - **Quantifiers flattened during extraction**: Phrases like `"many/some X"` were extracted as unqualified `"X"` assertions, causing over-broad inheritance (e.g. `"many high-level languages have built-in data structure support"` inheriting to `Superplan`, `#16`).
   - **Upstream false premise**: The stored wrong premise `"non-volatile memory is_a semiconductor memory"` corrupted downstream conclusions (affecting sample items **`29–31, 36, 39, 41`**). Removing that single stored edge on the reasoning copy `data/corpus_stage1_reasoning.db` only (without tuning rules) immediately invalidated `8` derived facts (`eeprom`, `eprom`, `flash memory`, `magnetic-core memory`, `optical disc`, `prom`, `read-only memory`, `rom` `is_a semiconductor memory`) and recomputed to **`83` derived facts** in `0.0107s` (`is_a_transitivity = 37`, `part_of_transitivity = 2`, `has_property_inheritance = 21`, `symmetric = 23`).
   - **Superscripts flattened by `fetch_corpus.py`**: Wikipedia superscripts were stripped/flattened (e.g. $2^r - 1 \to$ `2r - 1`, $2^r - r - 1 \to$ `2r - r - 1`), affecting inherited Hamming-code formulas (`#4, #5, #8`).
+
+## Stage 3: End-to-End QA Benchmark (`scripts/stage3_benchmark.py`)
+
+Evaluates six systems under identical prompts allowing `"Unanswerable"`, isolated DB copies (`reinforce=False`), `1` stateless API call per `(system, question)` on `deepseek/deepseek-v4.1-flash`, a shared `850`-subword context limit (`all-mpnet-base-v2` tokenizer) across all retrieved modes `(a)–(e)`, retrieval/split tuning strictly on `dev` (`30` questions), one frozen `test` run (`69` questions: `35 single_fact`, `24 multi_hop`, `10 unanswerable`; `q088` excluded from `v2`), and shuffled blind `G2` grading (`batch_size=15`, no system labels or contexts shown to the grader).
+
+- **Dev tuning (`results/stage3_dev_retrieval_tuning.json`, `results/stage3_dev_report.json`)**: Plain vector uses `all-MiniLM-L6-v2` over `914` single-newline paragraphs (`84.0%` dev hit rate); JARVIS uses `hub_balanced` BFS (`deep_d3_n30_e60`, `72.0%` dev hit rate across `(b)–(d)` vs `52–56%` with unguarded stock BFS); hybrid `(e)` uses `vector_fraction = 0.40` (`340` vector cap + remaining tokens for `(d)` facts, `80.0%` dev hit rate). On `dev` (`n=30`), overall blind-graded accuracy was: `(0)` `53.3%`, `(a)` `86.7%`, `(b)` `70.0%`, `(c)` `70.0%`, `(d)` `66.7%`, `(e)` `76.7%`.
+
+### Frozen `test` Results (`n = 69`, `results/stage3_test_report.json`)
+
+| System | Overall Acc (`95%` Wilson CI) | `single_fact` (`n=35`) | `multi_hop` (`n=24`) | `unanswerable` (`n=10`) | Retrieval Hit (2-Hop) | Mean Ctx Tok | Exact McNemar `p` vs `(a)` (`Δ Acc`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `(0)` No retrieval *(closed-book)* | `60.87%` *(42/69)* `[49.07%, 71.52%]` | `85.71%` *(30/35)* | `50.00%` *(12/24)* | `0.00%` *(0/10)* | `0.00%` *(0/59)* | `0.00` | **`0.043285`** (`-15.94pp`) |
+| `(a)` Plain vector search | `76.81%` *(53/69)* `[65.60%, 85.19%]` | `100.00%` *(35/35)* | `33.33%` *(8/24)* | `100.00%` *(10/10)* | `83.05%` *(49/59; `62.50%`)* | `785.96` | *baseline* |
+| `(b)` JARVIS without merges | `57.97%` *(40/69)* `[46.21%, 68.89%]` | `71.43%` *(25/35)* | `20.83%` *(5/24)* | `100.00%` *(10/10)* | `61.02%` *(36/59; `8.33%`)* | `752.43` | **`0.002350`** (`-18.84pp`) |
+| `(c)` JARVIS with merges | `63.77%` *(44/69)* `[51.98%, 74.10%]` | `77.14%` *(27/35)* | `29.17%` *(7/24)* | `100.00%` *(10/10)* | `66.10%` *(39/59; `20.83%`)* | `772.25` | **`0.049042`** (`-13.04pp`) |
+| `(d)` JARVIS merges + reasoning | `62.32%` *(43/69)* `[50.52%, 72.82%]` | `74.29%` *(26/35)* | `29.17%` *(7/24)* | `100.00%` *(10/10)* | `66.10%` *(39/59; `16.67%`)* | `772.64` | **`0.030884`** (`-14.49pp`) |
+| `(e)` Hybrid (`0.40` vec + `(d)`) | `79.71%` *(55/69)* `[68.78%, 87.51%]` | `100.00%` *(35/35)* | `41.67%` *(10/24)* | `100.00%` *(10/10)* | `81.36%` *(48/59; `50.00%`)* | `811.13` | `0.753906` (`+2.90pp`, n.s.) |
+
+- **Conclusion**: **Graph-only retrieval (`(b)–(d)`, `57.97%–63.77%`) was significantly worse than plain vector search (`(a)`, `76.81%`, exact McNemar `p = 0.002350–0.049042`), driven by missing details on `single_fact` (`71.43%–77.14%` vs `100.00%`, `p <= 0.007812`, yielding `25–29` `false_unanswerable` abstentions and `0` wrong answers). The hybrid `(e)` improvement of `+2.90pp` (`79.71%` vs `76.81%`; `6` hybrid-only wins vs `4` vector-only wins, all on `multi_hop`) was not statistically significant (`p = 0.753906`).**
+- **Hallucination control & spend**: Grounded retrieval eliminated closed-book unanswerable hallucinations (`10/10` across `(a)–(e)` vs `0/10` for `(0)`, `p = 0.001953`). Total settled Stage 3 AICredits spend across all `634` HTTP calls (`594` `dev`+`test` answers and `40` blind grading batches) was **`₹15.08`** (`₹4.73` trial/`dev` + `₹10.35` `test`), well under the `₹45.00` cap.
+
+## Release Limitations (`v1.0.0`)
+
+- **Small AI-written and AI-reviewed benchmark, not hand-checked**: The `99` frozen Stage 3 questions (`30` `dev`, `69` `test`) were drafted from the corpus text and reviewed/revised via AI-assisted passes (`Claude`), not hand-checked by the author.
+- **AI-reviewed merges and reasoning sample**: Stage 1 merge approvals (`165` applied merges from `236` proposals) were decided by an AI assistant (`Claude`), and the Stage 1.5 `50`-fact reasoning evaluation was reviewed assisted by AI rather than completely hand-checked. Auto-merging (`auto_merge=False`) stays **off** by default.
+- **Wikipedia facts the model may already know**: Pretraining overlap allows closed-book answering (`(0)` scored `60.87%` overall and `50.00%` on `multi_hop` on `test`) even when zero retrieved context is supplied.
+- **Small `11`-article corpus**: Only `11` English Wikipedia CS articles were ingested (`Operating_system.txt` omitted due to extraction quota), and batched `gemini-helium` triple extraction had lower density (`60.17` unique edges/`1,000` words overall) and upstream extraction errors (`many/some` flattened; `non-volatile memory is_a semiconductor memory` manually removed on the reasoning copy).
+- **Flattened formulas**: Wikipedia HTML superscripts and mathematical formatting are flattened by `fetch_corpus.py` (`2r - 1` instead of $2^r - 1$), limiting exact quantitative/formula extraction.
+- **Single answer & grader model**: All Stage 3 experiments used one model (`deepseek/deepseek-v4.1-flash` via AICredits) for both answering and anonymized blind `G2` grading.
+
+## Development & AI Assistance
+
+- The code was built with **Antigravity** and reviewed with **Claude**.
+- Models used across pipelines: local `sentence-transformers/all-MiniLM-L6-v2`, `sentence-transformers/all-mpnet-base-v2`, and `cross-encoder/ms-marco-MiniLM-L-6-v2` (retrieval & Stage 1/2 entity resolution); `gemini-helium` (corpus triple extraction); and `deepseek/deepseek-v4.1-flash` via AICredits (Stage 1 merge judge, Stage 3 answering, and Stage 3 blind `G2` grading).
