@@ -1,0 +1,1013 @@
+{
+  "created_at_utc": "2026-12-26T07:04:25.543914+00:00",
+  "split": "dev",
+  "provenance_note": "Verdicts in data/benchmark_questions_v2_answered.csv were assigned by an AI assistant (Claude), not hand-checked by the user.",
+  "systems": {
+    "0_no_retrieval": {
+      "answered_count": 30,
+      "graded_count": 30,
+      "overall_correct": 16,
+      "overall_accuracy": 0.5333,
+      "overall_wilson_95_ci": [
+        0.3614,
+        0.6977
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 13,
+          "total": 15,
+          "accuracy": 0.8667,
+          "wilson_95_ci": [
+            0.6212,
+            0.9626
+          ]
+        },
+        "multi_hop": {
+          "correct": 3,
+          "total": 10,
+          "accuracy": 0.3,
+          "wilson_95_ci": [
+            0.1078,
+            0.6032
+          ]
+        },
+        "unanswerable": {
+          "correct": 0,
+          "total": 5,
+          "accuracy": 0.0,
+          "wilson_95_ci": [
+            0.0,
+            0.4345
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.0,
+      "retrieval_answer_hits": "0/25",
+      "retrieval_two_hop_hit_rate": 0.0,
+      "mean_context_tokens": 0,
+      "total_prompt_tokens": 2123,
+      "total_completion_tokens": 187,
+      "mean_latency_s": 0.857,
+      "failure_counts": {
+        "hallucinated_answerable": 5,
+        "wrong_answer": 5,
+        "false_unanswerable": 4
+      },
+      "failures": [
+        {
+          "qid": "q004",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "5432",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete port despite unanswerable"
+        },
+        {
+          "qid": "q007",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "175 billion",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete answer to unanswerable question."
+        },
+        {
+          "qid": "q009",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "Hamming(7,4)",
+          "reference": "Shortened Hadamard code (Simplex code)",
+          "reason": "Gave Hamming(7,4), not its dual code."
+        },
+        {
+          "qid": "q011",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "RCA",
+          "reason": "Abstained despite answerable multi-hop question."
+        },
+        {
+          "qid": "q013",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "Registers",
+          "reference": "CPU cache",
+          "reason": "Registers not CPU cache"
+        },
+        {
+          "qid": "q017",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "1959",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete year for unanswerable question"
+        },
+        {
+          "qid": "q020",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "2002",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete year despite unanswerable reference."
+        },
+        {
+          "qid": "q021",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Contention-Free Transmission Opportunities (CFTXOPs)",
+          "reason": "Abstained though CFTXOPs is answer"
+        },
+        {
+          "qid": "q022",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Alex Krizhevsky, Ilya Sutskever, and Hinton",
+          "reason": "Abstained instead of naming AlexNet creators"
+        },
+        {
+          "qid": "q023",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "D. Richard Hipp",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete answer despite unanswerable type."
+        },
+        {
+          "qid": "q024",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "System Development Corporation",
+          "reason": "Abstained despite answerable single-fact question"
+        },
+        {
+          "qid": "q025",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "1936",
+          "reference": "1936–37 and 1939",
+          "reason": "Incomplete, missing 1939 and 1937 range"
+        },
+        {
+          "qid": "q026",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "PDP-6",
+          "reference": "DEC PDP-10",
+          "reason": "PDP-6 differs from reference PDP-10."
+        },
+        {
+          "qid": "q027",
+          "type": "single_fact",
+          "label": "wrong_answer",
+          "answer": "In object-oriented programming, records are often called plain data objects, data records, or value objects to distinguish them from objects with behavior.",
+          "reference": "Plain old data structures",
+          "reason": "Reference is plain old data structures"
+        }
+      ]
+    },
+    "a_vector_search": {
+      "answered_count": 30,
+      "graded_count": 30,
+      "overall_correct": 26,
+      "overall_accuracy": 0.8667,
+      "overall_wilson_95_ci": [
+        0.7032,
+        0.9469
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 15,
+          "total": 15,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.7961,
+            1.0
+          ]
+        },
+        "multi_hop": {
+          "correct": 6,
+          "total": 10,
+          "accuracy": 0.6,
+          "wilson_95_ci": [
+            0.3127,
+            0.8318
+          ]
+        },
+        "unanswerable": {
+          "correct": 5,
+          "total": 5,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.5655,
+            1.0
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.84,
+      "retrieval_answer_hits": "21/25",
+      "retrieval_two_hop_hit_rate": 0.5,
+      "mean_context_tokens": 792.43,
+      "total_prompt_tokens": 27188,
+      "total_completion_tokens": 156,
+      "mean_latency_s": 0.982,
+      "failure_counts": {
+        "false_unanswerable": 4
+      },
+      "failures": [
+        {
+          "qid": "q009",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Shortened Hadamard code (Simplex code)",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q012",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Clang",
+          "reason": "Model abstained but reference answer is Clang."
+        },
+        {
+          "qid": "q021",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Contention-Free Transmission Opportunities (CFTXOPs)",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q022",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Alex Krizhevsky, Ilya Sutskever, and Hinton",
+          "reason": "Abstained despite answerable multi-hop question"
+        }
+      ]
+    },
+    "b_jarvis_no_merges": {
+      "answered_count": 30,
+      "graded_count": 30,
+      "overall_correct": 21,
+      "overall_accuracy": 0.7,
+      "overall_wilson_95_ci": [
+        0.5212,
+        0.8334
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 13,
+          "total": 15,
+          "accuracy": 0.8667,
+          "wilson_95_ci": [
+            0.6212,
+            0.9626
+          ]
+        },
+        "multi_hop": {
+          "correct": 3,
+          "total": 10,
+          "accuracy": 0.3,
+          "wilson_95_ci": [
+            0.1078,
+            0.6032
+          ]
+        },
+        "unanswerable": {
+          "correct": 5,
+          "total": 5,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.5655,
+            1.0
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.72,
+      "retrieval_answer_hits": "18/25",
+      "retrieval_two_hop_hit_rate": 0.2,
+      "mean_context_tokens": 817.43,
+      "total_prompt_tokens": 24206,
+      "total_completion_tokens": 146,
+      "mean_latency_s": 0.982,
+      "failure_counts": {
+        "false_unanswerable": 8,
+        "wrong_answer": 1
+      },
+      "failures": [
+        {
+          "qid": "q005",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Springer Nature",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q011",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "Texas Instruments",
+          "reference": "RCA",
+          "reason": "Wrong company, reference is RCA"
+        },
+        {
+          "qid": "q012",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Clang",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q013",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "CPU cache",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q014",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Border Gateway Protocol (BGP)",
+          "reason": "Abstained instead of answering BGP"
+        },
+        {
+          "qid": "q016",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "MRDS",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q022",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Alex Krizhevsky, Ilya Sutskever, and Hinton",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q025",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1936–37 and 1939",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q026",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "DEC PDP-10",
+          "reason": "Model abstained but reference answer is DEC PDP-10."
+        }
+      ]
+    },
+    "c_jarvis_merges": {
+      "answered_count": 30,
+      "graded_count": 30,
+      "overall_correct": 21,
+      "overall_accuracy": 0.7,
+      "overall_wilson_95_ci": [
+        0.5212,
+        0.8334
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 13,
+          "total": 15,
+          "accuracy": 0.8667,
+          "wilson_95_ci": [
+            0.6212,
+            0.9626
+          ]
+        },
+        "multi_hop": {
+          "correct": 3,
+          "total": 10,
+          "accuracy": 0.3,
+          "wilson_95_ci": [
+            0.1078,
+            0.6032
+          ]
+        },
+        "unanswerable": {
+          "correct": 5,
+          "total": 5,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.5655,
+            1.0
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.72,
+      "retrieval_answer_hits": "18/25",
+      "retrieval_two_hop_hit_rate": 0.2,
+      "mean_context_tokens": 819.93,
+      "total_prompt_tokens": 24291,
+      "total_completion_tokens": 146,
+      "mean_latency_s": 0.992,
+      "failure_counts": {
+        "false_unanswerable": 8,
+        "wrong_answer": 1
+      },
+      "failures": [
+        {
+          "qid": "q005",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Springer Nature",
+          "reason": "Abstained though Springer Nature is answer"
+        },
+        {
+          "qid": "q011",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "Texas Instruments",
+          "reference": "RCA",
+          "reason": "Texas Instruments incorrect, reference is RCA"
+        },
+        {
+          "qid": "q012",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Clang",
+          "reason": "Abstained instead of answering Clang"
+        },
+        {
+          "qid": "q013",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "CPU cache",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q014",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Border Gateway Protocol (BGP)",
+          "reason": "Abstained instead of giving BGP."
+        },
+        {
+          "qid": "q016",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "MRDS",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q022",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Alex Krizhevsky, Ilya Sutskever, and Hinton",
+          "reason": "Abstained though answerable as AlexNet creators."
+        },
+        {
+          "qid": "q025",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1936–37 and 1939",
+          "reason": "Abstained though years 1936-37 and 1939"
+        },
+        {
+          "qid": "q026",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "DEC PDP-10",
+          "reason": "Abstained though DEC PDP-10 is answer"
+        }
+      ]
+    },
+    "d_jarvis_merges_reasoning": {
+      "answered_count": 30,
+      "graded_count": 30,
+      "overall_correct": 20,
+      "overall_accuracy": 0.6667,
+      "overall_wilson_95_ci": [
+        0.4878,
+        0.8077
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 13,
+          "total": 15,
+          "accuracy": 0.8667,
+          "wilson_95_ci": [
+            0.6212,
+            0.9626
+          ]
+        },
+        "multi_hop": {
+          "correct": 2,
+          "total": 10,
+          "accuracy": 0.2,
+          "wilson_95_ci": [
+            0.0567,
+            0.5098
+          ]
+        },
+        "unanswerable": {
+          "correct": 5,
+          "total": 5,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.5655,
+            1.0
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.72,
+      "retrieval_answer_hits": "18/25",
+      "retrieval_two_hop_hit_rate": 0.2,
+      "mean_context_tokens": 820.73,
+      "total_prompt_tokens": 24330,
+      "total_completion_tokens": 140,
+      "mean_latency_s": 0.961,
+      "failure_counts": {
+        "false_unanswerable": 10
+      },
+      "failures": [
+        {
+          "qid": "q005",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Springer Nature",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q011",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "RCA",
+          "reason": "Abstained despite answerable question; reference is RCA"
+        },
+        {
+          "qid": "q012",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Clang",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q013",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "CPU cache",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q014",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Border Gateway Protocol (BGP)",
+          "reason": "Abstained despite answerable single-fact question"
+        },
+        {
+          "qid": "q016",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "MRDS",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q021",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Contention-Free Transmission Opportunities (CFTXOPs)",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q022",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Alex Krizhevsky, Ilya Sutskever, and Hinton",
+          "reason": "Abstained though answer exists"
+        },
+        {
+          "qid": "q025",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1936–37 and 1939",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q026",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "DEC PDP-10",
+          "reason": "Abstained though answerable as PDP-10."
+        }
+      ]
+    },
+    "e_hybrid_vector_jarvis": {
+      "answered_count": 30,
+      "graded_count": 30,
+      "overall_correct": 23,
+      "overall_accuracy": 0.7667,
+      "overall_wilson_95_ci": [
+        0.5907,
+        0.8821
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 15,
+          "total": 15,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.7961,
+            1.0
+          ]
+        },
+        "multi_hop": {
+          "correct": 3,
+          "total": 10,
+          "accuracy": 0.3,
+          "wilson_95_ci": [
+            0.1078,
+            0.6032
+          ]
+        },
+        "unanswerable": {
+          "correct": 5,
+          "total": 5,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.5655,
+            1.0
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.8,
+      "retrieval_answer_hits": "20/25",
+      "retrieval_two_hop_hit_rate": 0.5,
+      "mean_context_tokens": 838.6,
+      "total_prompt_tokens": 26030,
+      "total_completion_tokens": 146,
+      "mean_latency_s": 1.03,
+      "failure_counts": {
+        "false_unanswerable": 7
+      },
+      "failures": [
+        {
+          "qid": "q009",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Shortened Hadamard code (Simplex code)",
+          "reason": "Abstained despite answerable multi-hop question."
+        },
+        {
+          "qid": "q013",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "CPU cache",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q016",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "MRDS",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q021",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Contention-Free Transmission Opportunities (CFTXOPs)",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q022",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Alex Krizhevsky, Ilya Sutskever, and Hinton",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q025",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1936–37 and 1939",
+          "reason": "Abstained despite answerable multi-hop question."
+        },
+        {
+          "qid": "q026",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "DEC PDP-10",
+          "reason": "Abstained instead of answering DEC PDP-10"
+        }
+      ]
+    }
+  },
+  "paired_vs_vector_search": {
+    "0_no_retrieval": {
+      "n_paired": 30,
+      "both_correct": 15,
+      "baseline_only": 11,
+      "other_only": 1,
+      "both_wrong": 3,
+      "discordant_pairs": 12,
+      "baseline_accuracy": 0.8667,
+      "other_accuracy": 0.5333,
+      "delta_accuracy": -0.3333,
+      "exact_p_value": 0.006348,
+      "significant_0_05": true,
+      "by_type": {
+        "single_fact": {
+          "n_paired": 15,
+          "both_correct": 13,
+          "baseline_only": 2,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 2,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 0.8667,
+          "delta_accuracy": -0.1333,
+          "exact_p_value": 0.5,
+          "significant_0_05": false
+        },
+        "multi_hop": {
+          "n_paired": 10,
+          "both_correct": 2,
+          "baseline_only": 4,
+          "other_only": 1,
+          "both_wrong": 3,
+          "discordant_pairs": 5,
+          "baseline_accuracy": 0.6,
+          "other_accuracy": 0.3,
+          "delta_accuracy": -0.3,
+          "exact_p_value": 0.375,
+          "significant_0_05": false
+        },
+        "unanswerable": {
+          "n_paired": 5,
+          "both_correct": 0,
+          "baseline_only": 5,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 5,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 0.0,
+          "delta_accuracy": -1.0,
+          "exact_p_value": 0.0625,
+          "significant_0_05": false
+        }
+      }
+    },
+    "b_jarvis_no_merges": {
+      "n_paired": 30,
+      "both_correct": 19,
+      "baseline_only": 7,
+      "other_only": 2,
+      "both_wrong": 2,
+      "discordant_pairs": 9,
+      "baseline_accuracy": 0.8667,
+      "other_accuracy": 0.7,
+      "delta_accuracy": -0.1667,
+      "exact_p_value": 0.179688,
+      "significant_0_05": false,
+      "by_type": {
+        "single_fact": {
+          "n_paired": 15,
+          "both_correct": 13,
+          "baseline_only": 2,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 2,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 0.8667,
+          "delta_accuracy": -0.1333,
+          "exact_p_value": 0.5,
+          "significant_0_05": false
+        },
+        "multi_hop": {
+          "n_paired": 10,
+          "both_correct": 1,
+          "baseline_only": 5,
+          "other_only": 2,
+          "both_wrong": 2,
+          "discordant_pairs": 7,
+          "baseline_accuracy": 0.6,
+          "other_accuracy": 0.3,
+          "delta_accuracy": -0.3,
+          "exact_p_value": 0.453125,
+          "significant_0_05": false
+        },
+        "unanswerable": {
+          "n_paired": 5,
+          "both_correct": 5,
+          "baseline_only": 0,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 0,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 1.0,
+          "delta_accuracy": 0.0,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        }
+      }
+    },
+    "c_jarvis_merges": {
+      "n_paired": 30,
+      "both_correct": 19,
+      "baseline_only": 7,
+      "other_only": 2,
+      "both_wrong": 2,
+      "discordant_pairs": 9,
+      "baseline_accuracy": 0.8667,
+      "other_accuracy": 0.7,
+      "delta_accuracy": -0.1667,
+      "exact_p_value": 0.179688,
+      "significant_0_05": false,
+      "by_type": {
+        "single_fact": {
+          "n_paired": 15,
+          "both_correct": 13,
+          "baseline_only": 2,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 2,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 0.8667,
+          "delta_accuracy": -0.1333,
+          "exact_p_value": 0.5,
+          "significant_0_05": false
+        },
+        "multi_hop": {
+          "n_paired": 10,
+          "both_correct": 1,
+          "baseline_only": 5,
+          "other_only": 2,
+          "both_wrong": 2,
+          "discordant_pairs": 7,
+          "baseline_accuracy": 0.6,
+          "other_accuracy": 0.3,
+          "delta_accuracy": -0.3,
+          "exact_p_value": 0.453125,
+          "significant_0_05": false
+        },
+        "unanswerable": {
+          "n_paired": 5,
+          "both_correct": 5,
+          "baseline_only": 0,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 0,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 1.0,
+          "delta_accuracy": 0.0,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        }
+      }
+    },
+    "d_jarvis_merges_reasoning": {
+      "n_paired": 30,
+      "both_correct": 19,
+      "baseline_only": 7,
+      "other_only": 1,
+      "both_wrong": 3,
+      "discordant_pairs": 8,
+      "baseline_accuracy": 0.8667,
+      "other_accuracy": 0.6667,
+      "delta_accuracy": -0.2,
+      "exact_p_value": 0.070312,
+      "significant_0_05": false,
+      "by_type": {
+        "single_fact": {
+          "n_paired": 15,
+          "both_correct": 13,
+          "baseline_only": 2,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 2,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 0.8667,
+          "delta_accuracy": -0.1333,
+          "exact_p_value": 0.5,
+          "significant_0_05": false
+        },
+        "multi_hop": {
+          "n_paired": 10,
+          "both_correct": 1,
+          "baseline_only": 5,
+          "other_only": 1,
+          "both_wrong": 3,
+          "discordant_pairs": 6,
+          "baseline_accuracy": 0.6,
+          "other_accuracy": 0.2,
+          "delta_accuracy": -0.4,
+          "exact_p_value": 0.21875,
+          "significant_0_05": false
+        },
+        "unanswerable": {
+          "n_paired": 5,
+          "both_correct": 5,
+          "baseline_only": 0,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 0,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 1.0,
+          "delta_accuracy": 0.0,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        }
+      }
+    },
+    "e_hybrid_vector_jarvis": {
+      "n_paired": 30,
+      "both_correct": 22,
+      "baseline_only": 4,
+      "other_only": 1,
+      "both_wrong": 3,
+      "discordant_pairs": 5,
+      "baseline_accuracy": 0.8667,
+      "other_accuracy": 0.7667,
+      "delta_accuracy": -0.1,
+      "exact_p_value": 0.375,
+      "significant_0_05": false,
+      "by_type": {
+        "single_fact": {
+          "n_paired": 15,
+          "both_correct": 15,
+          "baseline_only": 0,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 0,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 1.0,
+          "delta_accuracy": 0.0,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        },
+        "multi_hop": {
+          "n_paired": 10,
+          "both_correct": 2,
+          "baseline_only": 4,
+          "other_only": 1,
+          "both_wrong": 3,
+          "discordant_pairs": 5,
+          "baseline_accuracy": 0.6,
+          "other_accuracy": 0.3,
+          "delta_accuracy": -0.3,
+          "exact_p_value": 0.375,
+          "significant_0_05": false
+        },
+        "unanswerable": {
+          "n_paired": 5,
+          "both_correct": 5,
+          "baseline_only": 0,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 0,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 1.0,
+          "delta_accuracy": 0.0,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        }
+      }
+    }
+  }
+}

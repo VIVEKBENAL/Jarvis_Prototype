@@ -1,0 +1,44 @@
+{
+  "created_at_utc": "2026-12-26T06:24:12.632857+00:00",
+  "provenance_note": "Verdicts in data/benchmark_questions_v2_answered.csv were assigned by an AI assistant (Claude), not hand-checked by the user.",
+  "source_csv": "benchmark_questions_v2_answered.csv",
+  "frozen_csv": "benchmark_questions_frozen.csv",
+  "source_row_count": 100,
+  "verdict_counts": {
+    "fix": 5,
+    "keep": 94,
+    "drop": 1
+  },
+  "dropped_ids": [
+    "q088"
+  ],
+  "frozen_row_count": 99,
+  "splits": {
+    "dev": {
+      "total": 30,
+      "multi_hop": 10,
+      "single_fact": 15,
+      "unanswerable": 5
+    },
+    "test": {
+      "total": 69,
+      "multi_hop": 24,
+      "single_fact": 35,
+      "unanswerable": 10
+    }
+  },
+  "source_databases": {
+    "b_jarvis_no_merges": {
+      "file": "corpus.db",
+      "sha256": "df48f0eaf7da539dfd4dc9675a3eeabde81779a1689b6efbc9eb337a6ade9de0"
+    },
+    "c_jarvis_merges": {
+      "file": "corpus_stage1_copy.db",
+      "sha256": "dd08964f843e04d4b284d3d9a1e8868c73d8e6713e31f61bdd8b4e023bf0e7db"
+    },
+    "d_jarvis_merges_reasoning": {
+      "file": "corpus_stage1_reasoning.db",
+      "sha256": "6a09584db6c672101a42e0c594295b0df6affcd99f4dc41cc21d4d1c9b7e4e6f"
+    }
+  }
+}

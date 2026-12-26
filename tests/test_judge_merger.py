@@ -278,6 +278,7 @@ def test_stage1_end_to_end_copy_preflight_judge_selective_apply_and_unmerge(
         proposals_report_path=proposals_report_path,
         review_csv_path=tmp_path / "review1.csv",
         merger=merger_preflight,
+        balance_fn=lambda: {"credits_inr": 50.0, "key_usage_inr": 0.0, "key_limit_inr": 50.0},
     )
     assert llm_calls == 1
     assert dry_report["summary"]["proposed_merges_count"] == 1

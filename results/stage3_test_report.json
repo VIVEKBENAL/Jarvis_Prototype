@@ -1,0 +1,1685 @@
+{
+  "created_at_utc": "2026-12-26T07:16:30.426796+00:00",
+  "split": "test",
+  "provenance_note": "Verdicts in data/benchmark_questions_v2_answered.csv were assigned by an AI assistant (Claude), not hand-checked by the user.",
+  "systems": {
+    "0_no_retrieval": {
+      "answered_count": 69,
+      "graded_count": 69,
+      "overall_correct": 42,
+      "overall_accuracy": 0.6087,
+      "overall_wilson_95_ci": [
+        0.4907,
+        0.7152
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 30,
+          "total": 35,
+          "accuracy": 0.8571,
+          "wilson_95_ci": [
+            0.7062,
+            0.9374
+          ]
+        },
+        "multi_hop": {
+          "correct": 12,
+          "total": 24,
+          "accuracy": 0.5,
+          "wilson_95_ci": [
+            0.3143,
+            0.6857
+          ]
+        },
+        "unanswerable": {
+          "correct": 0,
+          "total": 10,
+          "accuracy": 0.0,
+          "wilson_95_ci": [
+            0.0,
+            0.2775
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.0,
+      "retrieval_answer_hits": "0/59",
+      "retrieval_two_hop_hit_rate": 0.0,
+      "mean_context_tokens": 0,
+      "total_prompt_tokens": 4868,
+      "total_completion_tokens": 373,
+      "mean_latency_s": 0.938,
+      "failure_counts": {
+        "wrong_answer": 9,
+        "hallucinated_answerable": 10,
+        "false_unanswerable": 8
+      },
+      "failures": [
+        {
+          "qid": "q031",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "Oracle",
+          "reference": "Exadata",
+          "reason": "Answer is Oracle, not Exadata"
+        },
+        {
+          "qid": "q035",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "Using a per-task `vruntime` counter, maintained in a red-black tree keyed by `vruntime`.",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete answer instead of abstaining."
+        },
+        {
+          "qid": "q036",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Neocognitron",
+          "reason": "Abstained instead of answering Neocognitron."
+        },
+        {
+          "qid": "q038",
+          "type": "single_fact",
+          "label": "wrong_answer",
+          "answer": "Niklaus Wirth",
+          "reference": "Rob Pike",
+          "reason": "Wrong person, should be Rob Pike"
+        },
+        {
+          "qid": "q039",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "443",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete port 443 instead of abstaining."
+        },
+        {
+          "qid": "q042",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "2021",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete year for unanswerable question"
+        },
+        {
+          "qid": "q045",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "William Pugh",
+          "reference": "Unanswerable",
+          "reason": "Gave name instead of abstaining"
+        },
+        {
+          "qid": "q048",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "16",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete answer instead of abstaining"
+        },
+        {
+          "qid": "q049",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1991",
+          "reason": "Abstained though answer is 1991."
+        },
+        {
+          "qid": "q050",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "Four",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete answer instead of abstaining"
+        },
+        {
+          "qid": "q051",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Seven-eighths of an inch",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q053",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Shun'ichi Amari",
+          "reason": "Abstained instead of answering Shun'ichi Amari."
+        },
+        {
+          "qid": "q055",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "1703",
+          "reference": "1673",
+          "reason": "Reference is 1673, model says 1703."
+        },
+        {
+          "qid": "q059",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "1.1 V",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete voltage instead of abstaining."
+        },
+        {
+          "qid": "q065",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "The operation code (opcode) and the input operands.",
+          "reference": "Its present inputs",
+          "reason": "Reference says present inputs, not opcode."
+        },
+        {
+          "qid": "q066",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "1960",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete year instead of abstaining"
+        },
+        {
+          "qid": "q071",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "AltiVec (also known as VMX)",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q072",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "Naval Tactical Data System (NTDS) compiler effort",
+          "reference": "Ada Integrated Environment (AIE)",
+          "reason": "Gave NTDS instead of Ada Integrated Environment"
+        },
+        {
+          "qid": "q073",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "Graydon Hoare",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete answer instead of abstaining."
+        },
+        {
+          "qid": "q077",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Records",
+          "reason": "Abstained instead of answering Records."
+        },
+        {
+          "qid": "q081",
+          "type": "unanswerable",
+          "label": "hallucinated_answerable",
+          "answer": "2003",
+          "reference": "Unanswerable",
+          "reason": "Gave concrete year for unanswerable question."
+        },
+        {
+          "qid": "q084",
+          "type": "single_fact",
+          "label": "wrong_answer",
+          "answer": "IBM 650",
+          "reference": "Bell Model V",
+          "reason": "Says IBM 650, not Bell Model V."
+        },
+        {
+          "qid": "q085",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "COBOL and PL/I",
+          "reference": "A-0 and FLOW-MATIC",
+          "reason": "Gave COBOL and PL/I instead of A-0 and FLOW-MATIC"
+        },
+        {
+          "qid": "q086",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "Transistor–transistor logic (TTL)",
+          "reference": "Diode–transistor logic (DTL)",
+          "reason": "Reference is DTL, model says TTL."
+        },
+        {
+          "qid": "q089",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "John Vincent Atanasoff",
+          "reference": "John Presper Eckert and John William Mauchly",
+          "reason": "Wrong designer; reference is Eckert and Mauchly."
+        },
+        {
+          "qid": "q097",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "16–17 June 1949",
+          "reason": "Abstained instead of giving date."
+        },
+        {
+          "qid": "q099",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Cfront",
+          "reason": "Abstained though answer is Cfront."
+        }
+      ]
+    },
+    "a_vector_search": {
+      "answered_count": 69,
+      "graded_count": 69,
+      "overall_correct": 53,
+      "overall_accuracy": 0.7681,
+      "overall_wilson_95_ci": [
+        0.656,
+        0.8519
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 35,
+          "total": 35,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.9011,
+            1.0
+          ]
+        },
+        "multi_hop": {
+          "correct": 8,
+          "total": 24,
+          "accuracy": 0.3333,
+          "wilson_95_ci": [
+            0.1797,
+            0.5329
+          ]
+        },
+        "unanswerable": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.7225,
+            1.0
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.8305,
+      "retrieval_answer_hits": "49/59",
+      "retrieval_two_hop_hit_rate": 0.625,
+      "mean_context_tokens": 785.96,
+      "total_prompt_tokens": 61649,
+      "total_completion_tokens": 305,
+      "mean_latency_s": 0.896,
+      "failure_counts": {
+        "false_unanswerable": 15,
+        "wrong_answer": 1
+      },
+      "failures": [
+        {
+          "qid": "q031",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Exadata",
+          "reason": "Abstained instead of Exadata"
+        },
+        {
+          "qid": "q034",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "ALOHAnet",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q036",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Neocognitron",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q040",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "AMULET",
+          "reason": "Abstained; answer is AMULET"
+        },
+        {
+          "qid": "q044",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "8-bit",
+          "reason": "Abstained though answer is 8-bit."
+        },
+        {
+          "qid": "q056",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Desktop system memory",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q065",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Its present inputs",
+          "reason": "Abstained though answer is present inputs."
+        },
+        {
+          "qid": "q071",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "AltiVec (also known as VMX)",
+          "reason": "Abstained though answer is AltiVec/VMX."
+        },
+        {
+          "qid": "q072",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Ada Integrated Environment (AIE)",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q079",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Electro-mechanical relays",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q083",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "GNAT",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q085",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "A-0 and FLOW-MATIC",
+          "reason": "Abstained instead of A-0 and FLOW-MATIC."
+        },
+        {
+          "qid": "q086",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Diode–transistor logic (DTL)",
+          "reason": "Abstained despite known answer DTL"
+        },
+        {
+          "qid": "q089",
+          "type": "multi_hop",
+          "label": "wrong_answer",
+          "answer": "The ENIAC",
+          "reference": "John Presper Eckert and John William Mauchly",
+          "reason": "Gave machine name, not designers."
+        },
+        {
+          "qid": "q095",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Attention Is All You Need",
+          "reason": "Abstained instead of giving paper title"
+        },
+        {
+          "qid": "q097",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "16–17 June 1949",
+          "reason": "Abstained instead of giving dates"
+        }
+      ]
+    },
+    "b_jarvis_no_merges": {
+      "answered_count": 69,
+      "graded_count": 69,
+      "overall_correct": 40,
+      "overall_accuracy": 0.5797,
+      "overall_wilson_95_ci": [
+        0.4621,
+        0.6889
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 25,
+          "total": 35,
+          "accuracy": 0.7143,
+          "wilson_95_ci": [
+            0.5495,
+            0.8367
+          ]
+        },
+        "multi_hop": {
+          "correct": 5,
+          "total": 24,
+          "accuracy": 0.2083,
+          "wilson_95_ci": [
+            0.0924,
+            0.4047
+          ]
+        },
+        "unanswerable": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.7225,
+            1.0
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.6102,
+      "retrieval_answer_hits": "36/59",
+      "retrieval_two_hop_hit_rate": 0.0833,
+      "mean_context_tokens": 752.43,
+      "total_prompt_tokens": 51732,
+      "total_completion_tokens": 291,
+      "mean_latency_s": 0.947,
+      "failure_counts": {
+        "false_unanswerable": 29
+      },
+      "failures": [
+        {
+          "qid": "q031",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Exadata",
+          "reason": "Abstained despite answerable; Exadata expected"
+        },
+        {
+          "qid": "q033",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "LZW patent",
+          "reason": "Abstained despite answerable single-fact question"
+        },
+        {
+          "qid": "q036",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Neocognitron",
+          "reason": "Abstained despite known answer Neocognitron"
+        },
+        {
+          "qid": "q038",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Rob Pike",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q044",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "8-bit",
+          "reason": "Abstained instead of 8-bit"
+        },
+        {
+          "qid": "q049",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1991",
+          "reason": "Abstained though answer is 1991."
+        },
+        {
+          "qid": "q051",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Seven-eighths of an inch",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q054",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1943",
+          "reason": "Abstained instead of giving 1943"
+        },
+        {
+          "qid": "q055",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1673",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q056",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Desktop system memory",
+          "reason": "Abstained instead of desktop system memory"
+        },
+        {
+          "qid": "q057",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "A Protocol for Packet Network Intercommunication",
+          "reason": "Abstained; answer is A Protocol for Packet Network Intercommunication"
+        },
+        {
+          "qid": "q063",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Arthur Samuel",
+          "reason": "Abstained though answer is Arthur Samuel."
+        },
+        {
+          "qid": "q065",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Its present inputs",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q068",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "University of California, Berkeley",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q069",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Edgar F. Codd",
+          "reason": "Abstained instead of giving Codd"
+        },
+        {
+          "qid": "q071",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "AltiVec (also known as VMX)",
+          "reason": "Abstained despite answerable; AltiVec expected"
+        },
+        {
+          "qid": "q072",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Ada Integrated Environment (AIE)",
+          "reason": "Abstained despite answerable; AIE expected"
+        },
+        {
+          "qid": "q079",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Electro-mechanical relays",
+          "reason": "Abstained though answer is relays."
+        },
+        {
+          "qid": "q082",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Disconnected from the circuit",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q083",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "GNAT",
+          "reason": "Abstained though answer is GNAT."
+        },
+        {
+          "qid": "q085",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "A-0 and FLOW-MATIC",
+          "reason": "Abstained though answer exists."
+        },
+        {
+          "qid": "q086",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Diode–transistor logic (DTL)",
+          "reason": "Abstained despite answerable; reference is DTL"
+        },
+        {
+          "qid": "q087",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1924",
+          "reason": "Model abstains but answer is 1924."
+        },
+        {
+          "qid": "q089",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "John Presper Eckert and John William Mauchly",
+          "reason": "Abstained despite answerable; Eckert and Mauchly expected"
+        },
+        {
+          "qid": "q090",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "IBM 7030 Stretch",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q095",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Attention Is All You Need",
+          "reason": "Abstained instead of giving paper title"
+        },
+        {
+          "qid": "q097",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "16–17 June 1949",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q098",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Forget gate",
+          "reason": "Abstained despite answerable; reference is forget gate"
+        },
+        {
+          "qid": "q100",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Cybertron",
+          "reason": "Abstained despite answerable question."
+        }
+      ]
+    },
+    "c_jarvis_merges": {
+      "answered_count": 69,
+      "graded_count": 69,
+      "overall_correct": 44,
+      "overall_accuracy": 0.6377,
+      "overall_wilson_95_ci": [
+        0.5198,
+        0.741
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 27,
+          "total": 35,
+          "accuracy": 0.7714,
+          "wilson_95_ci": [
+            0.6098,
+            0.8793
+          ]
+        },
+        "multi_hop": {
+          "correct": 7,
+          "total": 24,
+          "accuracy": 0.2917,
+          "wilson_95_ci": [
+            0.1491,
+            0.4917
+          ]
+        },
+        "unanswerable": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.7225,
+            1.0
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.661,
+      "retrieval_answer_hits": "39/59",
+      "retrieval_two_hop_hit_rate": 0.2083,
+      "mean_context_tokens": 772.25,
+      "total_prompt_tokens": 52915,
+      "total_completion_tokens": 301,
+      "mean_latency_s": 1.038,
+      "failure_counts": {
+        "false_unanswerable": 25
+      },
+      "failures": [
+        {
+          "qid": "q031",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Exadata",
+          "reason": "Abstained despite answerable; reference is Exadata"
+        },
+        {
+          "qid": "q033",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "LZW patent",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q036",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Neocognitron",
+          "reason": "Abstained though answer is Neocognitron."
+        },
+        {
+          "qid": "q038",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Rob Pike",
+          "reason": "Abstained; answer is Rob Pike"
+        },
+        {
+          "qid": "q044",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "8-bit",
+          "reason": "Abstained despite answerable; reference is 8-bit"
+        },
+        {
+          "qid": "q049",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1991",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q051",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Seven-eighths of an inch",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q054",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1943",
+          "reason": "Abstained instead of answering 1943."
+        },
+        {
+          "qid": "q055",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1673",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q056",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Desktop system memory",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q057",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "A Protocol for Packet Network Intercommunication",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q065",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Its present inputs",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q068",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "University of California, Berkeley",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q069",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Edgar F. Codd",
+          "reason": "Abstained despite known answer Edgar F. Codd"
+        },
+        {
+          "qid": "q071",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "AltiVec (also known as VMX)",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q072",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Ada Integrated Environment (AIE)",
+          "reason": "Abstained; answer is Ada Integrated Environment"
+        },
+        {
+          "qid": "q079",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Electro-mechanical relays",
+          "reason": "Abstained despite answer electro-mechanical relays"
+        },
+        {
+          "qid": "q083",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "GNAT",
+          "reason": "Abstained instead of answering GNAT."
+        },
+        {
+          "qid": "q085",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "A-0 and FLOW-MATIC",
+          "reason": "Abstained instead of giving languages"
+        },
+        {
+          "qid": "q086",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Diode–transistor logic (DTL)",
+          "reason": "Abstained instead of DTL"
+        },
+        {
+          "qid": "q087",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1924",
+          "reason": "Abstained despite answerable; 1924 expected"
+        },
+        {
+          "qid": "q089",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "John Presper Eckert and John William Mauchly",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q090",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "IBM 7030 Stretch",
+          "reason": "Abstained instead of IBM 7030 Stretch."
+        },
+        {
+          "qid": "q098",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Forget gate",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q100",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Cybertron",
+          "reason": "Abstained despite answerable question"
+        }
+      ]
+    },
+    "d_jarvis_merges_reasoning": {
+      "answered_count": 69,
+      "graded_count": 69,
+      "overall_correct": 43,
+      "overall_accuracy": 0.6232,
+      "overall_wilson_95_ci": [
+        0.5052,
+        0.7282
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 26,
+          "total": 35,
+          "accuracy": 0.7429,
+          "wilson_95_ci": [
+            0.5793,
+            0.8584
+          ]
+        },
+        "multi_hop": {
+          "correct": 7,
+          "total": 24,
+          "accuracy": 0.2917,
+          "wilson_95_ci": [
+            0.1491,
+            0.4917
+          ]
+        },
+        "unanswerable": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.7225,
+            1.0
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.661,
+      "retrieval_answer_hits": "39/59",
+      "retrieval_two_hop_hit_rate": 0.1667,
+      "mean_context_tokens": 772.64,
+      "total_prompt_tokens": 52978,
+      "total_completion_tokens": 300,
+      "mean_latency_s": 0.922,
+      "failure_counts": {
+        "false_unanswerable": 26
+      },
+      "failures": [
+        {
+          "qid": "q031",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Exadata",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q033",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "LZW patent",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q036",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Neocognitron",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q038",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Rob Pike",
+          "reason": "Abstained instead of giving Rob Pike."
+        },
+        {
+          "qid": "q044",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "8-bit",
+          "reason": "Abstained instead of answering 8-bit"
+        },
+        {
+          "qid": "q049",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1991",
+          "reason": "Abstained despite answerable; reference is 1991"
+        },
+        {
+          "qid": "q051",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Seven-eighths of an inch",
+          "reason": "Abstained despite known tape width."
+        },
+        {
+          "qid": "q054",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1943",
+          "reason": "Abstained despite answerable; reference is 1943"
+        },
+        {
+          "qid": "q055",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1673",
+          "reason": "Abstained instead of 1673."
+        },
+        {
+          "qid": "q056",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Desktop system memory",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q057",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "A Protocol for Packet Network Intercommunication",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q065",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Its present inputs",
+          "reason": "Abstained despite answer its present inputs."
+        },
+        {
+          "qid": "q068",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "University of California, Berkeley",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q069",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Edgar F. Codd",
+          "reason": "Abstained instead of Edgar F. Codd."
+        },
+        {
+          "qid": "q071",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "AltiVec (also known as VMX)",
+          "reason": "Abstained despite answerable; AltiVec expected"
+        },
+        {
+          "qid": "q072",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Ada Integrated Environment (AIE)",
+          "reason": "Abstained despite answer AIE"
+        },
+        {
+          "qid": "q079",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Electro-mechanical relays",
+          "reason": "Abstained despite answerable; relays expected"
+        },
+        {
+          "qid": "q083",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "GNAT",
+          "reason": "Model abstains but answer is GNAT."
+        },
+        {
+          "qid": "q084",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Bell Model V",
+          "reason": "Abstained despite known answer Bell Model V."
+        },
+        {
+          "qid": "q085",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "A-0 and FLOW-MATIC",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q086",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Diode–transistor logic (DTL)",
+          "reason": "Abstained instead of giving DTL."
+        },
+        {
+          "qid": "q087",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1924",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q089",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "John Presper Eckert and John William Mauchly",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q090",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "IBM 7030 Stretch",
+          "reason": "Abstained despite answer IBM 7030 Stretch"
+        },
+        {
+          "qid": "q098",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Forget gate",
+          "reason": "Abstained; answer is forget gate"
+        },
+        {
+          "qid": "q100",
+          "type": "single_fact",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Cybertron",
+          "reason": "Abstained despite known answer Cybertron"
+        }
+      ]
+    },
+    "e_hybrid_vector_jarvis": {
+      "answered_count": 69,
+      "graded_count": 69,
+      "overall_correct": 55,
+      "overall_accuracy": 0.7971,
+      "overall_wilson_95_ci": [
+        0.6878,
+        0.8751
+      ],
+      "accuracy_by_type": {
+        "single_fact": {
+          "correct": 35,
+          "total": 35,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.9011,
+            1.0
+          ]
+        },
+        "multi_hop": {
+          "correct": 10,
+          "total": 24,
+          "accuracy": 0.4167,
+          "wilson_95_ci": [
+            0.2447,
+            0.6117
+          ]
+        },
+        "unanswerable": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0,
+          "wilson_95_ci": [
+            0.7225,
+            1.0
+          ]
+        }
+      },
+      "retrieval_answer_hit_rate": 0.8136,
+      "retrieval_answer_hits": "48/59",
+      "retrieval_two_hop_hit_rate": 0.5,
+      "mean_context_tokens": 811.13,
+      "total_prompt_tokens": 58103,
+      "total_completion_tokens": 317,
+      "mean_latency_s": 0.886,
+      "failure_counts": {
+        "false_unanswerable": 13,
+        "retrieval_miss": 1
+      },
+      "failures": [
+        {
+          "qid": "q031",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Exadata",
+          "reason": "Abstained despite known answer Exadata"
+        },
+        {
+          "qid": "q044",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "8-bit",
+          "reason": "Abstained instead of giving 8-bit."
+        },
+        {
+          "qid": "q049",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1991",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q054",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1943",
+          "reason": "Abstained despite answer 1943"
+        },
+        {
+          "qid": "q055",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "1673",
+          "reason": "Abstained; answer is 1673"
+        },
+        {
+          "qid": "q056",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Desktop system memory",
+          "reason": "Abstained despite answerable question"
+        },
+        {
+          "qid": "q057",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "A Protocol for Packet Network Intercommunication",
+          "reason": "Abstained though answer is the paper title."
+        },
+        {
+          "qid": "q065",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Its present inputs",
+          "reason": "Abstained despite answer present inputs"
+        },
+        {
+          "qid": "q071",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "AltiVec (also known as VMX)",
+          "reason": "Abstained despite answerable; AltiVec expected"
+        },
+        {
+          "qid": "q072",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Ada Integrated Environment (AIE)",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q079",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "Electro-mechanical relays",
+          "reason": "Abstained instead of answering electro-mechanical relays."
+        },
+        {
+          "qid": "q083",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "GNAT",
+          "reason": "Abstained despite answerable multi-hop question"
+        },
+        {
+          "qid": "q085",
+          "type": "multi_hop",
+          "label": "false_unanswerable",
+          "answer": "Unanswerable",
+          "reference": "A-0 and FLOW-MATIC",
+          "reason": "Abstained despite answerable question."
+        },
+        {
+          "qid": "q086",
+          "type": "multi_hop",
+          "label": "retrieval_miss",
+          "answer": "TTL",
+          "reference": "Diode–transistor logic (DTL)",
+          "reason": "Answered TTL instead of DTL."
+        }
+      ]
+    }
+  },
+  "paired_vs_vector_search": {
+    "0_no_retrieval": {
+      "n_paired": 69,
+      "both_correct": 35,
+      "baseline_only": 18,
+      "other_only": 7,
+      "both_wrong": 9,
+      "discordant_pairs": 25,
+      "baseline_accuracy": 0.7681,
+      "other_accuracy": 0.6087,
+      "delta_accuracy": -0.1594,
+      "exact_p_value": 0.043285,
+      "significant_0_05": true,
+      "by_type": {
+        "single_fact": {
+          "n_paired": 35,
+          "both_correct": 30,
+          "baseline_only": 5,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 5,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 0.8571,
+          "delta_accuracy": -0.1429,
+          "exact_p_value": 0.0625,
+          "significant_0_05": false
+        },
+        "multi_hop": {
+          "n_paired": 24,
+          "both_correct": 5,
+          "baseline_only": 3,
+          "other_only": 7,
+          "both_wrong": 9,
+          "discordant_pairs": 10,
+          "baseline_accuracy": 0.3333,
+          "other_accuracy": 0.5,
+          "delta_accuracy": 0.1667,
+          "exact_p_value": 0.34375,
+          "significant_0_05": false
+        },
+        "unanswerable": {
+          "n_paired": 10,
+          "both_correct": 0,
+          "baseline_only": 10,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 10,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 0.0,
+          "delta_accuracy": -1.0,
+          "exact_p_value": 0.001953,
+          "significant_0_05": true
+        }
+      }
+    },
+    "b_jarvis_no_merges": {
+      "n_paired": 69,
+      "both_correct": 38,
+      "baseline_only": 15,
+      "other_only": 2,
+      "both_wrong": 14,
+      "discordant_pairs": 17,
+      "baseline_accuracy": 0.7681,
+      "other_accuracy": 0.5797,
+      "delta_accuracy": -0.1884,
+      "exact_p_value": 0.00235,
+      "significant_0_05": true,
+      "by_type": {
+        "single_fact": {
+          "n_paired": 35,
+          "both_correct": 25,
+          "baseline_only": 10,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 10,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 0.7143,
+          "delta_accuracy": -0.2857,
+          "exact_p_value": 0.001953,
+          "significant_0_05": true
+        },
+        "multi_hop": {
+          "n_paired": 24,
+          "both_correct": 3,
+          "baseline_only": 5,
+          "other_only": 2,
+          "both_wrong": 14,
+          "discordant_pairs": 7,
+          "baseline_accuracy": 0.3333,
+          "other_accuracy": 0.2083,
+          "delta_accuracy": -0.125,
+          "exact_p_value": 0.453125,
+          "significant_0_05": false
+        },
+        "unanswerable": {
+          "n_paired": 10,
+          "both_correct": 10,
+          "baseline_only": 0,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 0,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 1.0,
+          "delta_accuracy": 0.0,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        }
+      }
+    },
+    "c_jarvis_merges": {
+      "n_paired": 69,
+      "both_correct": 40,
+      "baseline_only": 13,
+      "other_only": 4,
+      "both_wrong": 12,
+      "discordant_pairs": 17,
+      "baseline_accuracy": 0.7681,
+      "other_accuracy": 0.6377,
+      "delta_accuracy": -0.1304,
+      "exact_p_value": 0.049042,
+      "significant_0_05": true,
+      "by_type": {
+        "single_fact": {
+          "n_paired": 35,
+          "both_correct": 27,
+          "baseline_only": 8,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 8,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 0.7714,
+          "delta_accuracy": -0.2286,
+          "exact_p_value": 0.007812,
+          "significant_0_05": true
+        },
+        "multi_hop": {
+          "n_paired": 24,
+          "both_correct": 3,
+          "baseline_only": 5,
+          "other_only": 4,
+          "both_wrong": 12,
+          "discordant_pairs": 9,
+          "baseline_accuracy": 0.3333,
+          "other_accuracy": 0.2917,
+          "delta_accuracy": -0.0417,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        },
+        "unanswerable": {
+          "n_paired": 10,
+          "both_correct": 10,
+          "baseline_only": 0,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 0,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 1.0,
+          "delta_accuracy": 0.0,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        }
+      }
+    },
+    "d_jarvis_merges_reasoning": {
+      "n_paired": 69,
+      "both_correct": 39,
+      "baseline_only": 14,
+      "other_only": 4,
+      "both_wrong": 12,
+      "discordant_pairs": 18,
+      "baseline_accuracy": 0.7681,
+      "other_accuracy": 0.6232,
+      "delta_accuracy": -0.1449,
+      "exact_p_value": 0.030884,
+      "significant_0_05": true,
+      "by_type": {
+        "single_fact": {
+          "n_paired": 35,
+          "both_correct": 26,
+          "baseline_only": 9,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 9,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 0.7429,
+          "delta_accuracy": -0.2571,
+          "exact_p_value": 0.003906,
+          "significant_0_05": true
+        },
+        "multi_hop": {
+          "n_paired": 24,
+          "both_correct": 3,
+          "baseline_only": 5,
+          "other_only": 4,
+          "both_wrong": 12,
+          "discordant_pairs": 9,
+          "baseline_accuracy": 0.3333,
+          "other_accuracy": 0.2917,
+          "delta_accuracy": -0.0417,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        },
+        "unanswerable": {
+          "n_paired": 10,
+          "both_correct": 10,
+          "baseline_only": 0,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 0,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 1.0,
+          "delta_accuracy": 0.0,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        }
+      }
+    },
+    "e_hybrid_vector_jarvis": {
+      "n_paired": 69,
+      "both_correct": 49,
+      "baseline_only": 4,
+      "other_only": 6,
+      "both_wrong": 10,
+      "discordant_pairs": 10,
+      "baseline_accuracy": 0.7681,
+      "other_accuracy": 0.7971,
+      "delta_accuracy": 0.029,
+      "exact_p_value": 0.753906,
+      "significant_0_05": false,
+      "by_type": {
+        "single_fact": {
+          "n_paired": 35,
+          "both_correct": 35,
+          "baseline_only": 0,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 0,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 1.0,
+          "delta_accuracy": 0.0,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        },
+        "multi_hop": {
+          "n_paired": 24,
+          "both_correct": 4,
+          "baseline_only": 4,
+          "other_only": 6,
+          "both_wrong": 10,
+          "discordant_pairs": 10,
+          "baseline_accuracy": 0.3333,
+          "other_accuracy": 0.4167,
+          "delta_accuracy": 0.0833,
+          "exact_p_value": 0.753906,
+          "significant_0_05": false
+        },
+        "unanswerable": {
+          "n_paired": 10,
+          "both_correct": 10,
+          "baseline_only": 0,
+          "other_only": 0,
+          "both_wrong": 0,
+          "discordant_pairs": 0,
+          "baseline_accuracy": 1.0,
+          "other_accuracy": 1.0,
+          "delta_accuracy": 0.0,
+          "exact_p_value": 1.0,
+          "significant_0_05": false
+        }
+      }
+    }
+  }
+}
