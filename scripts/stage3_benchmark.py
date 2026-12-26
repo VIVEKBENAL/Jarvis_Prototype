@@ -704,42 +704,6 @@ def _format_query_fact_line(fact: QueryFact) -> str:
 class JarvisGraphRetriever:
     """Systems (b)-(d): non-mutating BFS subgraph retriever under shared max_context_tokens."""
 
-    _SEED_STOPWORDS = _STOPWORDS | frozenset(
-        {
-            "and",
-            "or",
-            "not",
-            "called",
-            "known",
-            "made",
-            "form",
-            "part",
-            "type",
-            "types",
-            "kind",
-            "way",
-            "one",
-            "two",
-            "three",
-            "four",
-            "five",
-            "six",
-            "some",
-            "many",
-            "often",
-            "typically",
-            "usually",
-            "first",
-            "second",
-            "certain",
-            "primary",
-            "main",
-            "common",
-            "different",
-            "various",
-        }
-    )
-
     def __init__(
         self,
         system: str,
@@ -760,165 +724,6 @@ class JarvisGraphRetriever:
         self.bfs_mode = bfs_mode
         self.graph = SQLiteStorage(work_db_path).load()
         self.engine = BFSQueryEngine(self.graph, self.config)
-        self._adj_cache: dict[bool, tuple[dict[str, int], dict[str, list[tuple[str, QueryFact, float]]]]] = {}
-
-    @staticmethod
-    def _stem_variants(tok: str) -> set[str]:
-        forms = {tok}
-        if len(tok) > 4 and tok.endswith("ies"):
-            forms.add(tok[:-3] + "y")
-        elif len(tok) > 3 and tok.endswith("es"):
-            forms.add(tok[:-2])
-            forms.add(tok[:-1])
-        elif len(tok) > 3 and tok.endswith("s") and not tok.endswith("ss"):
-            forms.add(tok[:-1])
-        return forms
-
-    def _build_balanced_index(
-        self, *, include_derived: bool
-    ) -> tuple[dict[str, int], dict[str, list[tuple[str, QueryFact, float]]]]:
-        if include_derived in self._adj_cache:
-            return self._adj_cache[include_derived]
-        adj: dict[str, list[tuple[str, QueryFact, float]]] = {}
-        degrees: dict[str, int] = {}
-        for edge in self.graph.edges.values():
-            if edge.weight < self.config.min_edge_weight:
-                continue
-            src_node = self.graph.nodes.get(edge.source)
-            tgt_node = self.graph.nodes.get(edge.target)
-            subj = src_node.label if src_node else edge.source
-            obj = tgt_node.label if tgt_node else edge.target
-            negated = bool(edge.metadata.get("negated", False))
-            qf = QueryFact(
-                triple=Triple(subj, edge.relation, obj, edge.confidence, negated=negated),
-                status="stored",
-                confidence=edge.confidence,
-                weight=edge.weight,
-                depth=0,
-                key=edge.key,
-            )
-            adj.setdefault(edge.source, []).append((edge.target, qf, edge.weight))
-            adj.setdefault(edge.target, []).append((edge.source, qf, edge.weight))
-            degrees[edge.source] = degrees.get(edge.source, 0) + 1
-            degrees[edge.target] = degrees.get(edge.target, 0) + 1
-
-        if include_derived:
-            for df in self.graph.derived_facts.values():
-                if df.depth > self.config.max_depth:
-                    continue
-                src_node = self.graph.nodes.get(df.subject)
-                tgt_node = self.graph.nodes.get(df.object)
-                subj = src_node.label if src_node else df.subject
-                obj = tgt_node.label if tgt_node else df.object
-                qf = QueryFact(
-                    triple=Triple(subj, df.relation, obj, df.confidence, negated=False),
-                    status="derived",
-                    confidence=df.confidence,
-                    weight=None,
-                    rule=df.rule,
-                    depth=df.depth,
-                    key=df.key,
-                )
-                adj.setdefault(df.subject, []).append((df.object, qf, df.confidence))
-                adj.setdefault(df.object, []).append((df.subject, qf, df.confidence))
-                degrees[df.subject] = degrees.get(df.subject, 0) + 1
-                degrees[df.object] = degrees.get(df.object, 0) + 1
-
-        self._adj_cache[include_derived] = (degrees, adj)
-        return degrees, adj
-
-    def _query_hub_balanced(self, question: str) -> tuple[list[str], list[str], list[str]]:
-        from collections import deque
-
-        degrees, adj = self._build_balanced_index(include_derived=self.config.use_reasoning)
-        q_norm = _normalize_for_match(question)
-        raw_upper_tokens = {tok.strip(".,;:!?()[]\"'") for tok in question.split() if tok.isupper()}
-        q_tokens: set[str] = set()
-        for tok in q_norm.split():
-            q_tokens |= self._stem_variants(tok)
-
-        seed_scores: list[tuple[float, str]] = []
-        for nid, node in self.graph.nodes.items():
-            if nid not in adj and not self.graph.edges:
-                continue
-            forms = [node.label, *sorted(node.aliases)]
-            best_form_score = 0.0
-            for form in forms:
-                fnorm = _normalize_for_match(form)
-                fwords = fnorm.split()
-                if not fwords:
-                    continue
-                if len(fwords) == 1:
-                    w = fwords[0]
-                    if w in self._SEED_STOPWORDS:
-                        # Allow logical OR / AND / NOT gates only when written uppercase in the question.
-                        if form.strip().upper() not in raw_upper_tokens:
-                            continue
-                    matched = bool(self._stem_variants(w) & q_tokens)
-                    if matched:
-                        best_form_score = max(best_form_score, 1.5 if len(w) >= 3 else 1.2)
-                else:
-                    exact_phrase = f" {fnorm} " in f" {q_norm} "
-                    content_fwords = [w for w in fwords if w not in self._SEED_STOPWORDS]
-                    if not content_fwords:
-                        continue
-                    hits = sum(1 for w in content_fwords if (self._stem_variants(w) & q_tokens))
-                    if exact_phrase:
-                        best_form_score = max(best_form_score, 3.0 + 0.9 * len(fwords))
-                    elif hits == len(content_fwords):
-                        best_form_score = max(best_form_score, 1.8 * len(content_fwords))
-                    elif len(content_fwords) >= 2 and hits >= max(2, math.ceil(0.65 * len(content_fwords))):
-                        best_form_score = max(best_form_score, 0.85 * hits)
-
-            if best_form_score > 0.0:
-                deg = degrees.get(nid, 1)
-                weighted = best_form_score / math.log2(2.5 + deg)
-                seed_scores.append((weighted, nid))
-
-        seed_scores.sort(key=lambda item: (-item[0], item[1]))
-        top_seeds = seed_scores[: self.config.max_seeds]
-        if not top_seeds:
-            return [], [], [], []
-
-        max_s = top_seeds[0][0] or 1.0
-        activated: dict[str, float] = {nid: sc / max_s for sc, nid in top_seeds}
-        seed_ids = [nid for _, nid in top_seeds]
-
-        dq: deque[tuple[str, int]] = deque((nid, 0) for nid in seed_ids)
-        collected: dict[tuple[str, str, str, str], tuple[float, QueryFact]] = {}
-
-        while dq and len(activated) < max(self.config.max_nodes * 2, 60):
-            u, depth = dq.popleft()
-            if depth >= self.config.max_depth:
-                continue
-            act_u = activated[u]
-            deg_u = degrees.get(u, 1)
-            neighbors = adj.get(u, [])
-            hub_damping = 1.0 / math.sqrt(max(1.0, deg_u * 0.25))
-            for v, qf, strength in neighbors:
-                deg_v = degrees.get(v, 1)
-                next_act = act_u * strength * self.config.hop_decay * hub_damping
-                if next_act < self.config.min_activation:
-                    continue
-                fact_key = (qf.status, *(qf.key or qf.triple.key()))
-                edge_rank = (act_u + 0.5 * next_act) * strength / math.log2(2.5 + min(deg_u, deg_v))
-                if qf.status == "derived":
-                    edge_rank *= 0.92
-                prev = collected.get(fact_key)
-                if prev is None or edge_rank > prev[0]:
-                    collected[fact_key] = (edge_rank, qf)
-                if v not in activated:
-                    if len(activated) < self.config.max_nodes * 2:
-                        activated[v] = next_act
-                        dq.append((v, depth + 1))
-                elif next_act > activated[v]:
-                    activated[v] = next_act
-
-        ranked = sorted(collected.values(), key=lambda item: -item[0])[: self.config.max_edges]
-        ordered = [(qf.status, _format_query_fact_line(qf)) for _, qf in ranked]
-        stored_lines = [line for st, line in ordered if st == "stored"]
-        derived_lines = [line for st, line in ordered if st == "derived"]
-        return seed_ids, stored_lines, derived_lines, ordered
 
     def _pack_lines(
         self,
@@ -1008,20 +813,21 @@ class JarvisGraphRetriever:
         self, question: str
     ) -> tuple[list[str], list[str], list[str], list[tuple[str, str]] | None, bool]:
         """Run non-mutating graph query once and return ranked stored/derived fact lines."""
-        ordered_pairs: list[tuple[str, str]] | None = None
-        if self.bfs_mode == "hub_balanced":
-            seed_ids, stored_lines, derived_lines, ordered_pairs = self._query_hub_balanced(question)
-            reasoning_used = bool(self.config.use_reasoning and derived_lines)
-        else:
-            res = self.engine.query(
-                question,
-                reinforce=False,
-                use_reasoning=self.config.use_reasoning,
-            )
-            seed_ids = list(res.seed_nodes)
-            stored_lines = [_format_query_fact_line(f) for f in res.facts if f.status == "stored"]
-            derived_lines = [_format_query_fact_line(f) for f in res.facts if f.status == "derived"]
-            reasoning_used = bool(res.reasoning_used)
+        res = self.engine.query(
+            question,
+            reinforce=False,
+            use_reasoning=self.config.use_reasoning,
+            bfs_mode=self.bfs_mode,
+        )
+        seed_ids = list(res.seed_nodes)
+        ordered_pairs = (
+            [(f.status, _format_query_fact_line(f)) for f in res.facts]
+            if self.bfs_mode == "hub_balanced"
+            else None
+        )
+        stored_lines = [_format_query_fact_line(f) for f in res.facts if f.status == "stored"]
+        derived_lines = [_format_query_fact_line(f) for f in res.facts if f.status == "derived"]
+        reasoning_used = bool(res.reasoning_used)
         return seed_ids, stored_lines, derived_lines, ordered_pairs, reasoning_used
 
     def retrieve(self, question: str) -> RetrievalOutput:
@@ -1320,6 +1126,7 @@ class FrozenRetrievalConfig:
             include_incoming=True,
             reinforce_on_query=False,
             use_reasoning=use_reasoning,
+            bfs_mode=self.bfs_mode,
         )
 
 
@@ -1400,6 +1207,7 @@ def tune_retrieval_on_dev(
                     include_incoming=True,
                     reinforce_on_query=False,
                     use_reasoning=use_reasoning,
+                    bfs_mode=bfs_mode,
                 )
                 ret_helper = object.__new__(JarvisGraphRetriever)
                 ret_helper.system = sys_name
@@ -1408,20 +1216,11 @@ def tune_retrieval_on_dev(
                 ret_helper.bfs_mode = bfs_mode
                 ret_helper.graph = graphs[sys_name]
                 ret_helper.engine = BFSQueryEngine(ret_helper.graph, cfg)
-                ret_helper._adj_cache = {}
 
-                if bfs_mode == "hub_balanced":
-                    raw_pairs = []
-                    for q in dev_questions:
-                        _, s_l, d_l, ord_p = ret_helper._query_hub_balanced(q.question)
-                        raw_pairs.append((s_l, d_l, ord_p))
-                else:
-                    raw_pairs = []
-                    for q in dev_questions:
-                        res = ret_helper.engine.query(q.question, reinforce=False, use_reasoning=use_reasoning)
-                        s_l = [_format_query_fact_line(f) for f in res.facts if f.status == "stored"]
-                        d_l = [_format_query_fact_line(f) for f in res.facts if f.status == "derived"]
-                        raw_pairs.append((s_l, d_l, None))
+                raw_pairs = []
+                for q in dev_questions:
+                    _, s_l, d_l, ord_p, _ = ret_helper.extract_ranked_facts(q.question)
+                    raw_pairs.append((s_l, d_l, ord_p))
 
                 ratios_to_test = derived_ratios if use_reasoning else (0.0,)
                 for ratio in ratios_to_test:

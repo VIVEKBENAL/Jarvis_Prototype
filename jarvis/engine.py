@@ -414,6 +414,7 @@ class Jarvis:
         max_edges: int | None = None,
         reinforce: bool | None = None,
         use_reasoning: bool | None = None,
+        bfs_mode: str | None = None,
     ) -> QueryResult:
         """Activate and traverse the sparse subgraph relevant to question."""
         do_reasoning = (
@@ -430,6 +431,7 @@ class Jarvis:
             max_edges=max_edges,
             reinforce=reinforce,
             use_reasoning=use_reasoning,
+            bfs_mode=bfs_mode,
         )
         self._maybe_flush()
         return res
@@ -441,6 +443,7 @@ class Jarvis:
         max_nodes: int | None = None,
         max_edges: int | None = None,
         use_reasoning: bool | None = None,
+        bfs_mode: str | None = None,
     ) -> AnswerResult:
         """Retrieve sparse subgraph context and synthesize an answer via LLM or fallback."""
         result = self.query(
@@ -449,6 +452,7 @@ class Jarvis:
             max_nodes=max_nodes,
             max_edges=max_edges,
             use_reasoning=use_reasoning,
+            bfs_mode=bfs_mode,
         )
 
         if self.llm_client is not None and result.context:
